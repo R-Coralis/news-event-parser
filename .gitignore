@@ -1,0 +1,27 @@
+# 依赖
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+
+# 敏感信息
+.env
+
+# 运行期数据（解析产物、上传件、导出的 docx）
+data/
+app.db
+*.db-wal
+*.db-shm
+
+# 说明：frontend/dist 是有意提交的。
+# 服务器那台机器只需要 git clone + pip install，不必再装 Node 重新构建。
+# 改前端后务必重新 npm run build 再提交，否则线上还是旧界面。
+
+# 本地工具目录
+.workbuddy/
+.slidep/
+
+# 系统垃圾
+.DS_Store
+Thumbs.db
+~$*
