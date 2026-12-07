@@ -1,13 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Alert, Button, Empty, Input, message } from 'antd'
-import { DownloadOutlined, SaveOutlined } from '@ant-design/icons'
+import { Alert, Button, Input, Segmented, message } from 'antd'
+import { Download, Save } from 'lucide-react'
 import api from '../api'
 import { isActive, statusOf } from '../constants'
 
-// 报告预览区：左边改 Markdown，右边即时看效果
+/**
+ * 报告列：空间只有半屏，所以编辑与预览用切换而不是并排。
+ * 默认看预览，点"编辑"才进 Markdown，避免一进来就是一屏代码。
+ */
 export default function ReportPanel({ task, report, onSaved }) {
   const [markdown, setMarkdown] = useState('')
   const [html, setHtml] = useState('')
+  const [mode, setMode] = useState('preview')
   const [saving, setSaving] = useState(false)
   const [savedAt, setSavedAt] = useState('')
   const [dirty, setDirty] = useState(false)
@@ -18,52 +22,8 @@ export default function ReportPanel({ task, report, onSaved }) {
     setHtml(report?.html || '')
     setSavedAt(report?.updated_at || '')
     setDirty(false)
+    setMode('preview')
   }, [report?.id, report?.content_md, report?.html, report?.updated_at])
-
-  if (!task) {
-    return (
-      <section className="panel">
-        <div className="panel-head">
-          <div className="panel-title">报告预览区</div>
-        </div>
-        <div className="panel-body">
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="先在上方选择一个任务" />
-        </div>
-      </section>
-    )
-  }
-
-  if (isActive(task.status)) {
-    return (
-      <section className="panel">
-        <div className="panel-head">
-          <div className="panel-title">报告预览区</div>
-        </div>
-        <div className="panel-body">
-          <Alert
-            type="info"
-            showIcon
-            message={`处理中：${task.stage || statusOf(task.status).text}`}
-            description="报告生成后可以在此在线编辑并导出 DOCX。"
-            style={{ borderRadius: 10 }}
-          />
-        </div>
-      </section>
-    )
-  }
-
-  if (!report) {
-    return (
-      <section className="panel">
-        <div className="panel-head">
-          <div className="panel-title">报告预览区</div>
-        </div>
-        <div className="panel-body">
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="该任务还没有生成报告" />
-        </div>
-      </section>
-    )
-  }
 
   const save = async (silent = false) => {
     setSaving(true)
@@ -81,7 +41,6 @@ export default function ReportPanel({ task, report, onSaved }) {
     }
   }
 
-  // 停止输入 1.5 秒自动存草稿
   const onChange = (value) => {
     setMarkdown(value)
     setDirty(true)
@@ -106,46 +65,67 @@ export default function ReportPanel({ task, report, onSaved }) {
     }
   }
 
-  return (
-    <section className="panel">
-      <div className="panel-head">
-        <div className="panel-title">
-          报告预览区
-          <span className="panel-badge">v{report.version}</span>
+  if (isActive(task.status) || !report) {
+    return (
+      <div className="col">
+        <div className="col-head">
+          <span className="col-title">报告</span>
         </div>
+        <Alert
+          type={isActive(task.status) ? 'info' : 'warning'}
+          showIcon
+          message={isActive(task.status) ? `处理中：${task.stage || statusOf(task.status).text}` : '该任务没有生成报告'}
+          description={
+            isActive(task.status)
+              ? '报告生成后可以在这里查看、编辑并导出 DOCX。'
+              : '通常是因为没有抽取到事件，可以换一种问法重新分析。'
+          }
+          style={{ borderRadius: 10 }}
+        />
+      </div>
+    )
+  }
 
+  return (
+    <div className="col">
+      <div className="col-head">
+        <span className="col-title">报告 · v{report.version}</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 11, color: '#9aa2ad' }}>
-            {dirty ? '编辑中…' : savedAt ? `已保存 ${savedAt.slice(11, 16)}` : '未保存'}
+          <span style={{ fontSize: 11, color: '#a7aeb9' }}>
+            {dirty ? '编辑中…' : savedAt ? `已保存 ${savedAt.slice(11, 16)}` : ''}
           </span>
-          <Button size="small" icon={<SaveOutlined />} loading={saving} onClick={() => save(false)}>
+          <Button size="small" icon={<Save size={13} />} loading={saving} onClick={() => save(false)}>
             保存
           </Button>
-          <Button size="small" type="primary" icon={<DownloadOutlined />} onClick={exportDocx}>
-            导出 DOCX
+          <Button size="small" type="primary" icon={<Download size={13} />} onClick={exportDocx}>
+            导出
           </Button>
         </div>
       </div>
 
-      <div className="panel-body" style={{ overflow: 'hidden' }}>
-        <div className="report-split">
-          <div className="report-pane report-editor">
-            <div className="pane-label">
-              <span>编辑区 · Markdown</span>
-              <span>停止输入 1.5 秒自动保存</span>
-            </div>
-            <Input.TextArea value={markdown} onChange={(event) => onChange(event.target.value)} />
-          </div>
-
-          <div className="report-pane">
-            <div className="pane-label">
-              <span>预览区</span>
-              <span>保存后即时刷新</span>
-            </div>
-            <div className="report-preview" dangerouslySetInnerHTML={{ __html: html }} />
-          </div>
-        </div>
+      <div style={{ marginBottom: 14 }}>
+        <Segmented
+          size="small"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { label: '预览', value: 'preview' },
+            { label: '编辑', value: 'edit' },
+          ]}
+        />
       </div>
-    </section>
+
+      {mode === 'edit' ? (
+        <div className="report-editor">
+          <Input.TextArea
+            value={markdown}
+            onChange={(event) => onChange(event.target.value)}
+            placeholder="报告正文（Markdown），停止输入 1.5 秒自动保存"
+          />
+        </div>
+      ) : (
+        <div className="report-preview" dangerouslySetInnerHTML={{ __html: html }} />
+      )}
+    </div>
   )
 }

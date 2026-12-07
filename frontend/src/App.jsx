@@ -1,19 +1,22 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Button, Layout, Space, message } from 'antd'
-import { LogoutOutlined, SafetyCertificateOutlined } from '@ant-design/icons'
+import { Button, Tooltip, message } from 'antd'
+import { MessageSquarePlus, RotateCcw, X } from 'lucide-react'
 import api from './api'
-import { isActive } from './constants'
-import LoginPage from './components/LoginPage'
-import UploadPanel from './components/UploadPanel'
-import QueryPanel from './components/QueryPanel'
-import TaskListPanel from './components/TaskListPanel'
+import { isActive, pillClass, statusOf } from './constants'
+import Sidebar from './components/Sidebar'
+import NewAnalysisModal from './components/NewAnalysisModal'
 import TimelinePanel from './components/TimelinePanel'
 import ReportPanel from './components/ReportPanel'
 import AdminDrawer from './components/AdminDrawer'
+import LoginPage from './components/LoginPage'
 
-// 主界面：上传 → 查询 → 任务列表 → 时间线 → 报告
+/**
+ * 布局：左侧会话历史 + 右侧工作区。
+ * 交互参考 Claude / Cursor：一次分析 = 一个会话，历史常驻左栏，
+ * 上传与提问收进「新建分析」，主区只呈现当前这一次的结果。
+ */
 export default function App() {
-  const [user, setUser] = useState(() => {
+  const [user] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('user') || 'null')
     } catch {
@@ -26,7 +29,9 @@ export default function App() {
   const [task, setTask] = useState(null)
   const [events, setEvents] = useState([])
   const [report, setReport] = useState(null)
+  const [modalOpen, setModalOpen] = useState(false)
   const [adminOpen, setAdminOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sb') === '1')
 
   const token = localStorage.getItem('token')
 
@@ -59,31 +64,29 @@ export default function App() {
     refreshTasks()
   }, [token, refreshDocs, refreshTasks])
 
-  // 文档状态轮询：上传后不用手动刷新，解析完成会自己变
+  // 文档状态轮询：上传后不用手动刷新
   useEffect(() => {
     if (!token) return undefined
     const timer = setInterval(refreshDocs, 2500)
     return () => clearInterval(timer)
   }, [token, refreshDocs])
 
-  // 任务列表轮询
   useEffect(() => {
     if (!token) return undefined
     const timer = setInterval(refreshTasks, 4000)
     return () => clearInterval(timer)
   }, [token, refreshTasks])
 
-  useEffect(() => {
-    if (selectedId) loadTask(selectedId)
-  }, [selectedId, loadTask])
-
-  // 支持 ?task=12 直接打开某个任务，方便演示和分享
+  // 支持 ?task=12 直接打开某个任务
   useEffect(() => {
     const tid = new URLSearchParams(window.location.search).get('task')
     if (tid) setSelectedId(Number(tid))
   }, [])
 
-  // 处理中的任务 2 秒查一次，到终态自动停
+  useEffect(() => {
+    if (selectedId) loadTask(selectedId)
+  }, [selectedId, loadTask])
+
   useEffect(() => {
     if (!task || !isActive(task.status)) return undefined
     const timer = setInterval(() => loadTask(task.id), 2000)
@@ -91,101 +94,137 @@ export default function App() {
   }, [task, loadTask])
 
   if (!token) {
-    return (
-      <LoginPage
-        onSuccess={(nextUser) => {
-          setUser(nextUser)
-          window.location.reload()
-        }}
-      />
-    )
+    return <LoginPage onSuccess={() => window.location.reload()} />
   }
 
-  const logout = () => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
-    window.location.reload()
+  const toggleSidebar = () => {
+    setCollapsed((prev) => {
+      localStorage.setItem('sb', prev ? '0' : '1')
+      return !prev
+    })
   }
 
-  const onTaskCreated = (created) => {
-    refreshTasks()
-    setSelectedId(created.id)
-  }
-
-  const cancelTask = async (id) => {
-    await api.post(`/tasks/${id}/cancel`)
-    message.info('已请求取消')
-    refreshTasks()
-    if (id === selectedId) loadTask(id)
-  }
-
-  const retryTask = async (id) => {
-    await api.post(`/tasks/${id}/retry`)
-    message.info('已重新排队')
-    refreshTasks()
-    if (id === selectedId) loadTask(id)
-  }
-
-  const focusOnTask = (id) => {
+  const selectTask = (id) => {
     setSelectedId(id)
     const url = new URL(window.location.href)
     url.searchParams.set('task', id)
     window.history.replaceState({}, '', url)
-    document.getElementById('detail-area')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  const name = user?.display_name || user?.username || '用户'
+  const onCreated = (created) => {
+    refreshTasks()
+    selectTask(created.id)
+  }
+
+  const cancelTask = async () => {
+    await api.post(`/tasks/${task.id}/cancel`)
+    message.info('已请求取消')
+    loadTask(task.id)
+  }
+
+  const retryTask = async () => {
+    await api.post(`/tasks/${task.id}/retry`)
+    message.info('已重新排队')
+    loadTask(task.id)
+  }
+
+  const meta = task ? statusOf(task.status) : null
+  const canCancel = task && isActive(task.status)
+  const canRetry = task && (task.status === 'failed' || task.status === 'cancelled')
 
   return (
-    <Layout style={{ minHeight: '100vh', background: 'transparent' }}>
-      <header className="app-header">
-        <div className="brand">
-          <span className="brand-mark">事</span>
-          新闻事件智能解析
-          <span className="brand-sub">Event Intelligence</span>
-        </div>
+    <div className={`shell${collapsed ? ' collapsed' : ''}`}>
+      <Sidebar
+        tasks={tasks}
+        docs={docs}
+        selectedId={selectedId}
+        onSelect={selectTask}
+        onNew={() => setModalOpen(true)}
+        collapsed={collapsed}
+        onToggle={toggleSidebar}
+        user={user}
+        onOpenAdmin={() => setAdminOpen(true)}
+        onChanged={() => {
+          refreshDocs()
+          refreshTasks()
+        }}
+      />
 
-        <div className="header-right">
-          {user?.role === 'admin' && (
-            <Button size="small" type="text" icon={<SafetyCertificateOutlined />} onClick={() => setAdminOpen(true)}>
-              管理员
-            </Button>
-          )}
-          <span className="user-chip">
-            <span className="user-avatar">{name.slice(0, 1).toUpperCase()}</span>
-            {name}
-          </span>
-          <Button size="small" type="text" icon={<LogoutOutlined />} onClick={logout} />
-        </div>
-      </header>
+      <main className="main">
+        {task ? (
+          <>
+            <div className="taskbar">
+              <div className="taskbar-main">
+                <h1 title={task.query_text}>{task.query_text}</h1>
+                <div className="taskbar-meta">
+                  <span className={pillClass(meta.tone)}>{meta.text}</span>
+                  <span>{task.event_count || 0} 个事件</span>
+                  <span>·</span>
+                  <span>{task.documents?.length || 0} 篇材料</span>
+                  <span>·</span>
+                  <span>{task.created_at?.slice(0, 16)}</span>
+                  {isActive(task.status) && task.stage && (
+                    <>
+                      <span>·</span>
+                      <span style={{ color: '#2563eb' }}>{task.stage}</span>
+                    </>
+                  )}
+                </div>
+              </div>
 
-      <div className="app-body">
-        <div className="grid-top">
-          <UploadPanel docs={docs} onChanged={refreshDocs} />
-          <QueryPanel docs={docs} onCreated={onTaskCreated} />
-        </div>
+              <div className="taskbar-actions">
+                {canRetry && (
+                  <Button size="small" icon={<RotateCcw size={13} />} onClick={retryTask}>
+                    重试
+                  </Button>
+                )}
+                {canCancel && (
+                  <Button size="small" danger icon={<X size={13} />} onClick={cancelTask}>
+                    取消
+                  </Button>
+                )}
+                <Tooltip title="新建分析">
+                  <Button size="small" icon={<MessageSquarePlus size={14} />} onClick={() => setModalOpen(true)} />
+                </Tooltip>
+              </div>
+            </div>
 
-        <div className="stack-gap">
-          <TaskListPanel
-            tasks={tasks}
-            selectedId={selectedId}
-            onSelect={focusOnTask}
-            onCancel={cancelTask}
-            onRetry={retryTask}
-          />
-        </div>
+            <div className="work">
+              <TimelinePanel task={task} events={events} summary={task?.timeline_summary} />
+              <ReportPanel
+                task={task}
+                report={report}
+                onSaved={(data) => setReport((prev) => ({ ...prev, ...data }))}
+              />
+            </div>
+          </>
+        ) : (
+          <div className="hero">
+            <div className="hero-inner">
+              <div className="hero-icon">
+                <MessageSquarePlus size={20} />
+              </div>
+              <h2>从一个问题开始</h2>
+              <p>
+                上传新闻 PDF，提问「这起事件的起因、经过和处置结果是什么」，
+                系统会抽取事件、排出时间线，并生成可编辑的报告。
+              </p>
+              <Button type="primary" icon={<MessageSquarePlus size={15} />} onClick={() => setModalOpen(true)}>
+                新建分析
+              </Button>
+            </div>
+          </div>
+        )}
+      </main>
 
-        <div className="grid-main stack-gap" id="detail-area">
-          <TimelinePanel task={task} events={events} summary={task?.timeline_summary} />
-          <ReportPanel
-            task={task}
-            report={report}
-            onSaved={(data) => setReport((prev) => ({ ...prev, ...data }))}
-          />
-        </div>
-      </div>
-
+      <NewAnalysisModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        docs={docs}
+        onCreated={onCreated}
+        onDocsChanged={refreshDocs}
+      />
       <AdminDrawer open={adminOpen} onClose={() => setAdminOpen(false)} />
-    </Layout>
+    </div>
   )
 }
