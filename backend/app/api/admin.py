@@ -8,9 +8,10 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Body, Depends, HTTPException, status
 
 from .. import config, db, deps
+from ..services import settings as runtime_settings
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -183,3 +184,32 @@ def cleanup_storage(target: str = "all", user: dict = Depends(deps.current_user)
                     removed += 1
 
     return {"removed": removed, "freed_bytes": freed}
+
+
+# ---------------------------------------------------------------- 解析参数
+@router.get("/parser")
+def get_parser_config(user: dict = Depends(deps.current_user)):
+    """当前解析参数：数据库里的设置 + .env 的默认值，方便对照。"""
+    deps.require_admin(user)
+    return {**runtime_settings.parser_options(), "env": runtime_settings.env_defaults()}
+
+
+@router.put("/parser")
+def set_parser_config(payload: dict = Body(...), user: dict = Depends(deps.current_user)):
+    deps.require_admin(user)
+    mapping = {"ocr_mode": "parser_ocr_mode", "tier": "parser_tier"}
+    try:
+        for key, value in payload.items():
+            if key in mapping:
+                runtime_settings.set_value(mapping[key], value)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    return {**runtime_settings.parser_options(), "env": runtime_settings.env_defaults()}
+
+
+@router.delete("/parser")
+def reset_parser_config(user: dict = Depends(deps.current_user)):
+    """清掉数据库里的覆盖值，回到 .env 的设定。"""
+    deps.require_admin(user)
+    db.execute("DELETE FROM settings WHERE key IN ('parser_ocr_mode','parser_tier')")
+    return {**runtime_settings.parser_options(), "env": runtime_settings.env_defaults()}

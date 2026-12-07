@@ -194,3 +194,11 @@ CREATE TABLE IF NOT EXISTS parse_jobs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_jobs_status ON parse_jobs (status, id);
+
+-- 运行期可改的配置（管理员在网页里改，优先于 .env）
+-- 放数据库而不是 .env：.env 含密钥不能进 git，改一次要登服务器手改，太麻烦
+CREATE TABLE IF NOT EXISTS settings (
+    key        TEXT PRIMARY KEY,
+    value      TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);

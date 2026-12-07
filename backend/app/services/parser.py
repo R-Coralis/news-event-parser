@@ -24,6 +24,7 @@ from pathlib import Path
 import httpx
 
 from .. import config
+from . import settings as runtime_settings
 
 
 @dataclass
@@ -96,8 +97,9 @@ def _ocr_mode_for(pdf_path: Path) -> str:
     同一篇 12 页的稿子，ocr 模式比 txt 慢一截，识别质量还未必更好。
     只有扫描件/截图型才真的需要 OCR。
     """
-    if config.PARSER_OCR_MODE != "auto":
-        return config.PARSER_OCR_MODE
+    mode = runtime_settings.parser_options()["ocr_mode"]
+    if mode != "auto":
+        return mode
 
     try:
         import pymupdf
@@ -111,22 +113,24 @@ def _ocr_mode_for(pdf_path: Path) -> str:
                 if index >= 5:
                     break
                 chars += len(page.get_text("text").strip())
-        # 前 5 页累计 300 字以上，基本可以断定是文本型
-        return "txt" if chars >= 300 else "ocr"
+        # 扫描件往往只有页码/水印，前 5 页合计通常不到 100 字；
+        # 文本型稿子哪怕很短也远超这个数，所以阈值压到 100 更稳。
+        return "txt" if chars >= 100 else "ocr"
     except Exception:
         return "txt"
 
 
 def _mineru_commands(pdf_path: Path) -> list[tuple[str, list[str]]]:
     """按优先级返回候选命令。第一条带 --format zip，能拿到分页结构。"""
+    options = runtime_settings.parser_options()
     mode = _ocr_mode_for(pdf_path)
-    print(f"[parser] {pdf_path.name} 采用 ocr-mode={mode}", flush=True)
+    print(f"[parser] {pdf_path.name} 采用 tier={options['tier']} ocr-mode={mode}", flush=True)
 
     cmds: list[tuple[str, list[str]]] = []
     if shutil.which("mineru-kit"):
         base = [
             "mineru-kit", "parse", "{pdf}", "-o", "{out}",
-            "--tier", config.PARSER_TIER,
+            "--tier", options["tier"],
             "--ocr-mode", mode,
         ]
         cmds.append(("mineru-kit", base + ["--format", "zip"]))

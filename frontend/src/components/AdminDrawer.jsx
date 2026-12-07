@@ -6,6 +6,7 @@ import {
   Empty,
   Modal,
   Popconfirm,
+  Segmented,
   Spin,
   Table,
   Tabs,
@@ -43,10 +44,16 @@ export default function AdminDrawer({ open, onClose }) {
   const [loading, setLoading] = useState(false)
   const [storage, setStorage] = useState(null)
   const [docs, setDocs] = useState([])
+  const [parserCfg, setParserCfg] = useState(null)
 
   const loadUsers = () => {
     if (!open) return
     api.get('/admin/users').then(({ data }) => setUsers(data.items))
+  }
+
+  const loadParserCfg = () => {
+    if (!open) return
+    api.get('/admin/parser').then(({ data }) => setParserCfg(data))
   }
 
   const loadStorage = () => {
@@ -61,7 +68,20 @@ export default function AdminDrawer({ open, onClose }) {
     if (!open) return
     loadUsers()
     loadStorage()
+    loadParserCfg()
   }, [open])
+
+  const patchParser = async (patch) => {
+    const { data } = await api.put('/admin/parser', patch)
+    setParserCfg(data)
+    message.success('已保存，下一篇解析生效')
+  }
+
+  const resetParser = async () => {
+    const { data } = await api.delete('/admin/parser')
+    setParserCfg(data)
+    message.success('已恢复为 .env 的默认值')
+  }
 
   const drill = async (row) => {
     setCurrent(row)
@@ -276,6 +296,64 @@ export default function AdminDrawer({ open, onClose }) {
                       dataSource={docs}
                       locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有文档" /> }}
                     />
+                  </div>
+                ),
+              },
+              {
+                key: 'parser',
+                label: '解析设置',
+                children: !parserCfg ? (
+                  <Spin />
+                ) : (
+                  <div>
+                    <div className="form-label">OCR 模式</div>
+                    <Segmented
+                      value={parserCfg.ocr_mode}
+                      onChange={(value) => patchParser({ ocr_mode: value })}
+                      options={[
+                        { label: '自动（推荐）', value: 'auto' },
+                        { label: '只用文本层', value: 'txt' },
+                        { label: '强制 OCR', value: 'ocr' },
+                      ]}
+                    />
+                    <div style={{ fontSize: 11.5, color: '#a7aeb9', marginTop: 8, lineHeight: 1.8 }}>
+                      自动：先读前 5 页判断有没有文本层，有就直接取文字（快），
+                      只有扫描件才跑 OCR。文本型 PDF 上强制 OCR 只会更慢。
+                    </div>
+
+                    <div className="form-label" style={{ marginTop: 22 }}>
+                      解析档位
+                    </div>
+                    <Segmented
+                      value={parserCfg.tier}
+                      onChange={(value) => patchParser({ tier: value })}
+                      options={[
+                        { label: 'flash 轻量', value: 'flash' },
+                        { label: 'standard 高质量', value: 'standard' },
+                      ]}
+                    />
+                    <div style={{ fontSize: 11.5, color: '#a7aeb9', marginTop: 8, lineHeight: 1.8 }}>
+                      standard 启用视觉模型，表格和复杂版面更准，但更吃显存、更慢；<br />
+                      flash 适合纯文本稿件和快速演示。
+                    </div>
+
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginTop: 24,
+                        paddingTop: 14,
+                        borderTop: '1px solid var(--line)',
+                      }}
+                    >
+                      <span style={{ fontSize: 11.5, color: '#a7aeb9' }}>
+                        当前覆盖了 .env 默认：tier={parserCfg.env.tier} · ocr={parserCfg.env.ocr_mode}
+                      </span>
+                      <Button size="small" onClick={resetParser}>
+                        恢复 .env 默认
+                      </Button>
+                    </div>
                   </div>
                 ),
               },
