@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Button, Col, Layout, Row, Space, Tag, message } from 'antd'
+import { Button, Layout, Space, Tag, message } from 'antd'
 import { LogoutOutlined, SafetyCertificateOutlined } from '@ant-design/icons'
 import api from './api'
 import { isActive } from './constants'
@@ -135,39 +135,29 @@ export default function App() {
       </div>
 
       <div className="app-body">
-        <Row gutter={[16, 16]}>
-          <Col xs={24} xl={9}>
-            <UploadPanel docs={docs} onChanged={() => { refreshDocs(); refreshTasks() }} />
-          </Col>
-          <Col xs={24} xl={15}>
-            <QueryPanel docs={docs} onCreated={onTaskCreated} />
-          </Col>
-        </Row>
+        <div className="grid-top">
+          <UploadPanel docs={docs} onChanged={() => { refreshDocs(); refreshTasks() }} />
+          <QueryPanel docs={docs} onCreated={onTaskCreated} />
+        </div>
 
-        <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
-          <Col span={24}>
-            <TaskListPanel
-              tasks={tasks}
-              selectedId={selectedId}
-              onSelect={setSelectedId}
-              onCancel={cancelTask}
-              onRetry={retryTask}
-            />
-          </Col>
-        </Row>
+        <div className="stack-gap">
+          <TaskListPanel
+            tasks={tasks}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onCancel={cancelTask}
+            onRetry={retryTask}
+          />
+        </div>
 
-        <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
-          <Col xs={24} xl={10}>
-            <TimelinePanel task={task} events={events} summary={task?.timeline_summary} />
-          </Col>
-          <Col xs={24} xl={14}>
-            <ReportPanel
-              task={task}
-              report={report}
-              onSaved={(data) => setReport((prev) => ({ ...prev, ...data }))}
-            />
-          </Col>
-        </Row>
+        <div className="grid-main stack-gap">
+          <TimelinePanel task={task} events={events} summary={task?.timeline_summary} />
+          <ReportPanel
+            task={task}
+            report={report}
+            onSaved={(data) => setReport((prev) => ({ ...prev, ...data }))}
+          />
+        </div>
       </div>
 
       <AdminDrawer open={adminOpen} onClose={() => setAdminOpen(false)} />

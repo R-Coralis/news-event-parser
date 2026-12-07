@@ -35,6 +35,36 @@ body {
   max-width: 1440px;
   margin: 0 auto;
   padding: 16px 24px 48px;
+  width: 100%;
+}
+
+/* 用 CSS Grid 而不是 AntD 的响应式 Col：
+   Col 只写 xs/xl 时，中间宽度（768~1199px）没有匹配断点会塌缩成内容宽度，
+   在 125% 缩放的笔记本上就会出现"五个区挤在中间一窄条"。
+   Grid 的列宽行为是确定的。 */
+.grid-top {
+  display: grid;
+  grid-template-columns: 380px minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.grid-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.stack-gap {
+  margin-top: 16px;
+}
+
+@media (max-width: 1180px) {
+  .grid-top,
+  .grid-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .panel {

@@ -7,8 +7,6 @@
 """
 from __future__ import annotations
 
-import re
-
 import jieba
 
 from .. import config, db
@@ -103,13 +101,59 @@ def expand_neighbors(chunks: list[dict]) -> list[dict]:
 
 
 def retrieve(query: str, doc_ids: list[int]) -> tuple[list[dict], list[str]]:
-    keywords = rewrite_query(query)
-    hits = search(keywords, doc_ids, config.FTS_CANDIDATES)
+    """三级降级，保证"任何问法都不会返回空时间线"。
+
+    一级：LLM 改写出的关键词（去掉"报道/事件/经过"这类泛词，它们在文中不存在）
+    二级：jieba 抽出的实体词
+    三级：仍然没命中 → 按文档结构取每篇前几块，兜底抽取主要事件
+    """
+    keywords = [w for w in rewrite_query(query) if w not in GENERIC_WORDS]
+    hits = search(keywords, doc_ids, config.FTS_CANDIDATES) if keywords else []
+
     if not hits:
-        # 关键词全军覆没时，用问题里的连续中文串再试一次
-        fallback = [m for m in re.findall(r"[\u4e00-\u9fa5]{2,}", query)][:3]
-        hits = search(fallback or keywords, doc_ids, config.FTS_CANDIDATES)
+        keywords = _entities(query)
+        hits = search(keywords, doc_ids, config.FTS_CANDIDATES) if keywords else []
+
+    if not hits:
+        # 兜底：按文档顺序取头部若干块，至少能抽出该文的主要事件。
+        # 不扩邻块——预算要均分给每篇文档，否则会被第一篇吃光。
+        per_doc = max(2, (config.RETRIEVE_TOP_N + len(doc_ids) - 1) // max(1, len(doc_ids)))
+        hits = _fallback_chunks(doc_ids, per_doc)
+        print(f"[retrieval] 关键词与实体均未命中，退化为按文档结构取前 {per_doc} 块/篇", flush=True)
+        return hits, keywords or _entities(query)
 
     expanded = expand_neighbors(hits)
     expanded.sort(key=lambda c: (c["doc_id"], c["chunk_index"]))
     return expanded[: config.RETRIEVE_TOP_N], keywords
+
+
+GENERIC_WORDS = {
+    "报道", "文章", "新闻", "消息", "内容", "事件", "经过", "情况", "主要", "整篇",
+    "这篇", "那篇", "讲了", "讲述", "讲述", "告诉", "什么", "如何", "怎么", "哪些",
+    "相关", "关于", "分析", "总结", "概述", "介绍", "描述", "说明", "发生", "一下",
+    "以及", "还有", "这个", "那个", "本文", "笔者",
+}
+
+
+def _entities(query: str) -> list[str]:
+    """从问题里抽实体词：去停用词、去泛词、去纯数字。"""
+    words = []
+    for word in jieba.cut_for_search(query):
+        word = word.strip()
+        if len(word) < 2 or word in GENERIC_WORDS or word in STOPWORDS or word.isdigit():
+            continue
+        words.append(word)
+    return list(dict.fromkeys(words))[:6]
+
+
+def _fallback_chunks(doc_ids: list[int], per_doc: int) -> list[dict]:
+    rows: list[dict] = []
+    for doc_id in doc_ids:
+        chunks = db.query_all(
+            "SELECT *, 0 AS rank FROM document_chunks WHERE doc_id=? ORDER BY chunk_index LIMIT ?",
+            (doc_id, per_doc),
+        )
+        for chunk in chunks:
+            chunk["score"] = 0.0
+        rows.extend(chunks)
+    return rows
