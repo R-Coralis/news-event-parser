@@ -42,6 +42,7 @@ export default function Sidebar({
   user,
   onOpenAdmin,
   onSwitchAccount,
+  onOpenSettings,
   onChanged,
 }) {
   const groups = groupTasks(tasks)
@@ -177,6 +178,7 @@ export default function Sidebar({
           user={user}
           onOpenAdmin={onOpenAdmin}
           onSwitchAccount={onSwitchAccount}
+          onOpenSettings={onOpenSettings}
           collapsed={collapsed}
         />
       </div>

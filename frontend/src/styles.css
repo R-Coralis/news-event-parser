@@ -24,6 +24,35 @@
   --warn-soft: #fdf4e7;
   --bad: #c0392b;
   --bad-soft: #fdeeec;
+
+  /* 表面与底色：切主题时只换这几个变量 */
+  --bg: #ffffff;
+  --card: #ffffff;
+  --card-2: #fbfbfc;
+
+  /* 字号阶梯：切字号时只换这五个变量 */
+  --fs-1: 11px;
+  --fs-2: 12px;
+  --fs-3: 13.5px;
+  --fs-4: 15px;
+  --fs-5: 19px;
+}
+
+/* 字号档位 */
+html[data-size='s'] {
+  --fs-1: 10px;
+  --fs-2: 11px;
+  --fs-3: 12.5px;
+  --fs-4: 14px;
+  --fs-5: 17.5px;
+}
+
+html[data-size='l'] {
+  --fs-1: 12px;
+  --fs-2: 13px;
+  --fs-3: 15px;
+  --fs-4: 16.5px;
+  --fs-5: 21px;
 }
 
 * {
@@ -38,11 +67,11 @@ body,
 
 body {
   margin: 0;
-  background: #fff;
+  background: var(--bg);
   color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
     'Microsoft YaHei', sans-serif;
-  font-size: 13.5px;
+  font-size: var(--fs-3);
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
@@ -92,7 +121,7 @@ body {
   display: grid;
   place-items: center;
   color: #fff;
-  font-size: 12px;
+  font-size: var(--fs-2);
   font-weight: 700;
 }
 
@@ -102,13 +131,13 @@ body {
 }
 
 .brand-name {
-  font-size: 12.5px;
+  font-size: var(--fs-2);
   font-weight: 600;
   white-space: nowrap;
 }
 
 .brand-sub {
-  font-size: 10.5px;
+  font-size: var(--fs-1);
   color: var(--ink-4);
   white-space: nowrap;
 }
@@ -136,7 +165,7 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 14px 10px 6px;
-  font-size: 11px;
+  font-size: var(--fs-1);
   color: var(--ink-4);
   letter-spacing: 0.02em;
 }
@@ -150,7 +179,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 11px;
+  font-size: var(--fs-1);
 }
 
 .sb-group button:hover {
@@ -176,7 +205,7 @@ body {
 }
 
 .ti-title {
-  font-size: 12.5px;
+  font-size: var(--fs-2);
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
@@ -184,7 +213,7 @@ body {
 }
 
 .ti-events {
-  font-size: 10.5px;
+  font-size: var(--fs-1);
   color: var(--ink-4);
   margin-top: 2px;
   white-space: nowrap;
@@ -194,7 +223,7 @@ body {
 
 .ti-time {
   margin-left: auto;
-  font-size: 10.5px;
+  font-size: var(--fs-1);
   color: #b6bcc6;
 }
 
@@ -203,7 +232,7 @@ body {
   align-items: center;
   gap: 6px;
   margin-top: 2px;
-  font-size: 11px;
+  font-size: var(--fs-1);
   color: var(--ink-4);
 }
 
@@ -255,7 +284,7 @@ body {
 }
 
 .doci-name {
-  font-size: 12px;
+  font-size: var(--fs-2);
   color: var(--ink-2);
   white-space: nowrap;
   overflow: hidden;
@@ -306,7 +335,7 @@ body {
   background: #dfe5ec;
   display: grid;
   place-items: center;
-  font-size: 11.5px;
+  font-size: var(--fs-1);
   font-weight: 600;
   color: #55606e;
 }
@@ -314,7 +343,7 @@ body {
 .user-name {
   flex: 1;
   min-width: 0;
-  font-size: 12.5px;
+  font-size: var(--fs-2);
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
@@ -327,7 +356,7 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: var(--bg);
 }
 
 .taskbar {
@@ -347,7 +376,7 @@ body {
 
 .taskbar h1 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-4);
   font-weight: 600;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -361,7 +390,7 @@ body {
   align-items: center;
   gap: 10px;
   margin-top: 3px;
-  font-size: 11.5px;
+  font-size: var(--fs-1);
   color: var(--ink-4);
 }
 
@@ -399,7 +428,7 @@ body {
 }
 
 .col-title {
-  font-size: 11.5px;
+  font-size: var(--fs-1);
   font-weight: 600;
   color: var(--ink-3);
   letter-spacing: 0.04em;
@@ -432,7 +461,7 @@ body {
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: #f3f5f8;
+  background: var(--hover);
   display: grid;
   place-items: center;
   margin: 0 auto 16px;
@@ -440,14 +469,14 @@ body {
 }
 
 .hero h2 {
-  font-size: 17px;
+  font-size: var(--fs-5);
   font-weight: 600;
   margin: 0 0 6px;
   letter-spacing: -0.01em;
 }
 
 .hero p {
-  font-size: 12.5px;
+  font-size: var(--fs-2);
   color: var(--ink-4);
   line-height: 1.9;
   margin: 0 0 20px;
@@ -461,7 +490,7 @@ body {
   height: 19px;
   padding: 0 7px;
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: var(--fs-1);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -527,11 +556,11 @@ body {
 
 /* ---------------- 时间线 ---------------- */
 .tl-summary {
-  background: #fbfbfc;
+  background: var(--card-2);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 12px 14px;
-  font-size: 12.5px;
+  font-size: var(--fs-2);
   line-height: 1.9;
   color: var(--ink-2);
   margin-bottom: 8px;
@@ -555,7 +584,7 @@ body {
 }
 
 .tl-more {
-  font-size: 11.5px;
+  font-size: var(--fs-1);
   color: var(--accent);
   margin: 0 0 18px 2px;
   cursor: pointer;
@@ -571,7 +600,7 @@ body {
 }
 
 .tl-date {
-  font-size: 11.5px;
+  font-size: var(--fs-1);
   color: var(--ink-4);
   text-align: right;
   padding-top: 2px;
@@ -604,7 +633,7 @@ body {
 }
 
 .tl-title {
-  font-size: 13.5px;
+  font-size: var(--fs-3);
   font-weight: 500;
   color: var(--ink);
   line-height: 1.55;
@@ -621,7 +650,7 @@ body {
   align-items: center;
   gap: 7px;
   margin-top: 5px;
-  font-size: 11px;
+  font-size: var(--fs-1);
   color: var(--ink-4);
 }
 
@@ -635,13 +664,13 @@ body {
 }
 
 .report-preview {
-  font-size: 13px;
+  font-size: var(--fs-2);
   line-height: 1.9;
   color: var(--ink-2);
 }
 
 .report-preview h1 {
-  font-size: 17px;
+  font-size: var(--fs-5);
   font-weight: 600;
   color: var(--ink);
   margin: 0 0 14px;
@@ -650,14 +679,14 @@ body {
 }
 
 .report-preview h2 {
-  font-size: 13.5px;
+  font-size: var(--fs-3);
   font-weight: 600;
   color: var(--ink);
   margin: 26px 0 10px;
 }
 
 .report-preview h3 {
-  font-size: 13px;
+  font-size: var(--fs-2);
   font-weight: 600;
   color: var(--ink-2);
   margin: 18px 0 6px;
@@ -670,11 +699,11 @@ body {
 .report-preview blockquote {
   margin: 0 0 16px;
   padding: 9px 13px;
-  background: #f8f9fb;
+  background: var(--card-2);
   border-left: 2px solid #dbe3ee;
   border-radius: 0 6px 6px 0;
   color: var(--ink-3);
-  font-size: 12px;
+  font-size: var(--fs-2);
 }
 
 .report-preview ul {
@@ -689,9 +718,9 @@ body {
 .report-editor textarea {
   border: 1px solid var(--line) !important;
   border-radius: 10px !important;
-  background: #fcfcfd !important;
+  background: var(--card-2) !important;
   font-family: 'SF Mono', Consolas, 'Cascadia Code', monospace !important;
-  font-size: 12.5px !important;
+  font-size: var(--fs-2) !important;
   line-height: 1.8 !important;
   padding: 14px 16px !important;
   resize: vertical !important;
@@ -706,12 +735,12 @@ body {
 
 /* ---------------- 溯源 ---------------- */
 .source-context {
-  background: #fbfbfc;
+  background: var(--card-2);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 12px 14px;
   line-height: 2;
-  font-size: 12.5px;
+  font-size: var(--fs-2);
   color: var(--ink-2);
   white-space: pre-wrap;
   max-height: 260px;
@@ -737,7 +766,7 @@ body {
 
 .login-card {
   width: 372px;
-  background: #fff;
+  background: var(--card);
   border: 1px solid var(--line);
   border-radius: 16px;
   padding: 30px 28px 22px;
@@ -752,13 +781,13 @@ body {
   display: grid;
   place-items: center;
   color: #fff;
-  font-size: 15px;
+  font-size: var(--fs-4);
   font-weight: 700;
   margin-bottom: 16px;
 }
 
 .login-title {
-  font-size: 19px;
+  font-size: var(--fs-5);
   font-weight: 600;
   letter-spacing: -0.02em;
   margin-bottom: 4px;
@@ -766,7 +795,7 @@ body {
 
 .login-sub {
   color: var(--ink-3);
-  font-size: 12.5px;
+  font-size: var(--fs-2);
   line-height: 1.8;
   margin-bottom: 22px;
 }
@@ -795,12 +824,12 @@ body {
 
 /* ---------------- 通用 ---------------- */
 .ant-btn {
-  font-size: 12.5px;
+  font-size: var(--fs-2);
 }
 
 .ant-empty-description {
   color: var(--ink-4) !important;
-  font-size: 12.5px;
+  font-size: var(--fs-2);
 }
 
 .ant-modal-title {
@@ -809,14 +838,14 @@ body {
 }
 
 .sb-tip {
-  font-size: 11px;
+  font-size: var(--fs-1);
   color: var(--ink-4);
   padding: 2px 10px 0;
   line-height: 1.7;
 }
 
 .form-label {
-  font-size: 11.5px;
+  font-size: var(--fs-1);
   font-weight: 600;
   color: var(--ink-3);
   margin-bottom: 8px;
@@ -846,4 +875,183 @@ body {
 
 .shell.collapsed .sb-collapse {
   margin: 0;
+}
+
+/* ============================================================
+   主题：深色 / 液态玻璃（只换变量，不动结构）
+   ============================================================ */
+html[data-theme='dark'] {
+  --ink: #e6e8ec;
+  --ink-2: #b7bec9;
+  --ink-3: #8b93a1;
+  --ink-4: #6b7280;
+  --line: #23262c;
+  --line-2: #1b1e23;
+  --sidebar: #121418;
+  --hover: #1b1e24;
+  --active: #23272e;
+  --bg: #0f1115;
+  --card: #14171c;
+  --card-2: #171a1f;
+  --accent-soft: #16233c;
+  --ok-soft: #12251d;
+  --warn-soft: #2a2013;
+  --bad-soft: #2a1715;
+}
+
+html[data-theme='dark'] .login-wrap {
+  background: radial-gradient(900px 500px at 50% -10%, #1a2233 0%, #0f1115 65%);
+}
+
+html[data-theme='dark'] .tl-summary:hover {
+  background: #1b1e24;
+}
+
+html[data-theme='dark'] .source-context mark {
+  background: #4a3f12;
+  color: #f5f0d8;
+}
+
+html[data-theme='glass'] body {
+  background:
+    radial-gradient(1200px 640px at 4% -10%, #9dc0ff 0%, transparent 60%),
+    radial-gradient(1000px 580px at 96% 0%, #d8b4ff 0%, transparent 56%),
+    radial-gradient(1000px 640px at 50% 112%, #a6ebc8 0%, transparent 58%),
+    #e9eef8;
+  background-attachment: fixed;
+}
+
+html[data-theme='glass'] .sidebar {
+  background: rgba(255, 255, 255, 0.34);
+  backdrop-filter: blur(26px) saturate(190%);
+  border-right-color: rgba(255, 255, 255, 0.75);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45);
+}
+
+html[data-theme='glass'] .main {
+  background: rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(34px) saturate(170%);
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.5);
+}
+
+html[data-theme='glass'] .taskbar {
+  background: rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(18px);
+  border-bottom-color: rgba(255, 255, 255, 0.8);
+}
+
+html[data-theme='glass'] .col + .col {
+  border-left-color: rgba(255, 255, 255, 0.8);
+}
+
+html[data-theme='glass'] .tl-summary,
+html[data-theme='glass'] .source-context {
+  background: rgba(255, 255, 255, 0.5);
+  border-color: rgba(255, 255, 255, 0.75);
+}
+
+html[data-theme='glass'] .ti.active {
+  background: rgba(255, 255, 255, 0.75);
+}
+
+html[data-theme='glass'] .user-btn:hover,
+html[data-theme='glass'] .ti:hover,
+html[data-theme='glass'] .doci:hover {
+  background: rgba(255, 255, 255, 0.6);
+}
+
+/* ---------------- 设置里的主题卡片 ---------------- */
+.theme-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+.theme-card:hover {
+  border-color: #c9d6ee;
+}
+
+.theme-card.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+}
+
+.theme-swatch {
+  display: block;
+  height: 46px;
+  border-radius: 8px;
+  position: relative;
+  border: 1px solid var(--line);
+}
+
+.theme-check {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+
+.theme-name {
+  font-size: var(--fs-2);
+  font-weight: 600;
+  color: var(--ink);
+  margin-top: 6px;
+}
+
+.theme-desc {
+  font-size: var(--fs-1);
+  color: var(--ink-3);
+  line-height: 1.5;
+}
+
+/* ---------------- 管理员 · 存储统计 ---------------- */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 4px 0 16px;
+}
+
+.stat-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--card-2);
+}
+
+.stat-label {
+  font-size: var(--fs-1);
+  color: var(--ink-3);
+}
+
+.stat-value {
+  font-size: var(--fs-4);
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.stat-sub {
+  font-size: 10.5px;
+  color: var(--ink-4);
+}
+
+.storage-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }

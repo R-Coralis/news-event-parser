@@ -10,6 +10,7 @@ import ReportPanel from './components/ReportPanel'
 import AdminDrawer from './components/AdminDrawer'
 import LoginPage from './components/LoginPage'
 import SwitchAccountModal from './components/SwitchAccountModal'
+import SettingsModal from './components/SettingsModal'
 
 /**
  * 布局：左侧会话历史 + 右侧工作区。
@@ -33,6 +34,7 @@ export default function App() {
   const [modalOpen, setModalOpen] = useState(false)
   const [adminOpen, setAdminOpen] = useState(false)
   const [switchOpen, setSwitchOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sb') === '1')
 
   const token = localStorage.getItem('token')
@@ -147,6 +149,7 @@ export default function App() {
         user={user}
         onOpenAdmin={() => setAdminOpen(true)}
         onSwitchAccount={() => setSwitchOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
         onChanged={() => {
           refreshDocs()
           refreshTasks()
@@ -229,6 +232,7 @@ export default function App() {
       />
       <AdminDrawer open={adminOpen} onClose={() => setAdminOpen(false)} />
       <SwitchAccountModal open={switchOpen} onClose={() => setSwitchOpen(false)} currentUser={user} />
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   )
 }
