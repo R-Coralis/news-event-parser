@@ -116,6 +116,9 @@ mineru-kit parse test.pdf -o out.md --tier flash --ocr-mode txt
 
 ## 五、部署到"服务器"（32GB + 独显那台机器）
 
+> 给组员看的逐步操作文档（含装 Python、装 MinerU、配 Tailscale、故障速查）：
+> **[docs/服务器部署手册.md](docs/服务器部署手册.md)**
+
 两种模式，默认走 A。
 
 ### 模式 A：整台服务器（推荐，团队共用）
