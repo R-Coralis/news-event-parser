@@ -5,14 +5,19 @@
   local   → 本机 mineru 命令行（需要 pip install mineru）
   pymupdf → 纯文本兜底（一定能跑，但双栏/表格会乱，只用于保命）
 
-对外只暴露 parse_pdf()，返回"每页一段文字"，上层不关心是谁解析的。
+MinerU 4.3 实测踩到两个坑，这里都处理了：
+  1. 不加 --format 时只输出 markdown.md，拿不到分页结构 → 溯源只能定位到第 1 页。
+     所以优先用 --format zip（内含 structured_content.json / middle_json.json），失败再退回纯 md。
+  2. markdown 里会把图片内联成 data:image/...;base64,...，
+     一篇图文稿能撑到 300 万字符 → 切块上千、token 直接烧光。必须清洗掉。
 """
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
-import sys
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -33,6 +38,23 @@ class ParseResult:
     pages: list[Page] = field(default_factory=list)
     md_text: str = ""
     note: str = ""
+
+
+# 内联 base64 图片：从 data: 到右括号，长度阈值设大一点避免误伤正常文本
+DATA_URI_RE = re.compile(r"!\[[^\]]*\]\(\s*data:image/[^)]*\)")
+BLOB_RE = re.compile(r"data:image/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]{200,}")
+IMG_LINK_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+
+
+def _sanitize(text: str) -> str:
+    """去掉图片数据，只保留文字。图片交给 OCR/版面模型处理，不进正文。"""
+    if not text:
+        return ""
+    cleaned = DATA_URI_RE.sub("", text)
+    cleaned = BLOB_RE.sub("", cleaned)
+    cleaned = IMG_LINK_RE.sub("", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+    return cleaned.strip()
 
 
 def parse_pdf(pdf_path: Path, work_dir: Path) -> ParseResult:
@@ -67,71 +89,102 @@ def _parse_remote(pdf_path: Path, work_dir: Path) -> ParseResult:
 
 
 # ---------------------------------------------------------------- 本机 MinerU
-def _mineru_command() -> list[str] | None:
-    """兼容 4.x（mineru-kit）与 2.x（mineru）两套命令。"""
+def _mineru_commands() -> list[tuple[str, list[str]]]:
+    """按优先级返回候选命令。第一条带 --format zip，能拿到分页结构。"""
+    cmds: list[tuple[str, list[str]]] = []
     if shutil.which("mineru-kit"):
-        return [
-            "mineru-kit", "parse", "{pdf}",
-            "-o", "{out}",
+        base = [
+            "mineru-kit", "parse", "{pdf}", "-o", "{out}",
             "--tier", config.PARSER_TIER,
             "--ocr-mode", config.PARSER_OCR_MODE,
         ]
+        cmds.append(("mineru-kit", base + ["--format", "zip"]))
+        cmds.append(("mineru-kit", base))
     if shutil.which("mineru"):
-        return ["mineru", "-p", "{pdf}", "-o", "{out}", "-m", "auto", "-l", "ch"]
-    return None
+        # 2.x/3.x
+        cmds.append(("mineru", ["mineru", "-p", "{pdf}", "-o", "{out}", "-m", "auto", "-l", "ch"]))
+    return cmds
 
 
 def _parse_mineru(pdf_path: Path, work_dir: Path) -> ParseResult:
-    template = _mineru_command()
-    if not template:
+    candidates = _mineru_commands()
+    if not candidates:
         raise RuntimeError("没有安装 mineru，命令不存在")
 
-    cmd = [part.format(pdf=str(pdf_path), out=str(work_dir)) for part in template]
-    proc = subprocess.run(
-        cmd,
-        cwd=str(work_dir),
-        capture_output=True,
-        text=True,
-        timeout=1800,
-        encoding="utf-8",
-        errors="replace",
-    )
-    if proc.returncode != 0:
-        raise RuntimeError((proc.stderr or proc.stdout or "mineru 返回非零")[-400:])
+    last_error = ""
+    for index, (engine, template) in enumerate(candidates, start=1):
+        out_dir = work_dir / f"try{index}"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        cmd = [part.format(pdf=str(pdf_path), out=str(out_dir)) for part in template]
+        try:
+            proc = subprocess.run(
+                cmd,
+                cwd=str(out_dir),
+                capture_output=True,
+                text=True,
+                timeout=1800,
+                encoding="utf-8",
+                errors="replace",
+            )
+            if proc.returncode != 0:
+                raise RuntimeError((proc.stderr or proc.stdout or "mineru 返回非零")[-400:])
 
-    pages = _read_structured(work_dir)
-    md_text = _read_markdown(work_dir)
-    if not pages and md_text:
-        pages = [Page(page_no=1, text=md_text)]
-    if not pages:
-        raise RuntimeError("mineru 跑完但没找到可读的输出文件")
+            _unzip_outputs(out_dir)
+            pages = _read_structured(out_dir)
+            md_text = _sanitize(_read_markdown(out_dir))
 
-    engine = "mineru" if template[0] == "mineru" else "mineru-kit"
-    return ParseResult(engine=engine, pages=pages, md_text=md_text)
+            if pages:
+                return ParseResult(engine=engine, pages=pages, md_text=md_text)
+
+            if md_text:
+                # 拿不到分页：退化成单页，但明确告知调用方，别装作正常
+                print(
+                    f"[parser] {pdf_path.name}: 只拿到 markdown，没有结构化 JSON，"
+                    f"分页信息丢失（溯源将只能定位到第 1 页）",
+                    flush=True,
+                )
+                return ParseResult(
+                    engine=engine,
+                    pages=[Page(page_no=1, text=md_text)],
+                    md_text=md_text,
+                    note="未取得分页结构，溯源只能定位到第 1 页",
+                )
+            raise RuntimeError("mineru 跑完但没找到可读的输出文件")
+        except Exception as exc:
+            last_error = str(exc)
+            print(f"[parser] 尝试 {index}（{' '.join(template[:2])}）失败：{exc}"[:300], flush=True)
+
+    raise RuntimeError(last_error or "mineru 全部尝试均失败")
+
+
+def _unzip_outputs(out_dir: Path) -> None:
+    """4.x 的 --format zip 会产出一个压缩包，里面有结构化 JSON。"""
+    for archive in out_dir.rglob("*.zip"):
+        target = archive.parent / (archive.stem + "_unzipped")
+        try:
+            with zipfile.ZipFile(archive) as zf:
+                zf.extractall(target)
+        except Exception as exc:
+            print(f"[parser] 解压 {archive.name} 失败：{exc}", flush=True)
 
 
 def _read_structured(work_dir: Path) -> list[Page]:
-    """兼容 4.x structured_content.json 与 2.x/3.x *_content_list.json。"""
-    pages: list[Page] = []
-
-    for path in sorted(work_dir.rglob("structured_content.json")):
-        data = json.loads(path.read_text(encoding="utf-8"))
-        for page in data.get("pages", []):
-            blocks = page.get("blocks", [])
-            text = "\n".join(
-                str(block.get("content", "")).strip()
-                for block in blocks
-                if str(block.get("content", "")).strip()
-            )
-            if text:
-                pages.append(Page(page_no=int(page.get("page_idx", len(pages))) + 1, text=text))
-        if pages:
-            return pages
+    """优先 structured_content.json（4.x），其次 middle_json.json，最后 2.x 的 content_list。"""
+    for pattern in ("structured_content.json", "middle_json.json"):
+        for path in sorted(work_dir.rglob(pattern)):
+            pages = _pages_from_json(path)
+            if pages:
+                return pages
 
     for path in sorted(work_dir.rglob("*content_list.json")):
-        data = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            continue
+        if not isinstance(data, list):
+            continue
         by_page: dict[int, list[str]] = {}
-        for block in data if isinstance(data, list) else []:
+        for block in data:
             page_idx = int(block.get("page_idx", 0))
             text = (block.get("text") or "").strip()
             if text:
@@ -139,7 +192,51 @@ def _read_structured(work_dir: Path) -> list[Page]:
         if by_page:
             return [Page(page_no=k + 1, text="\n".join(v)) for k, v in sorted(by_page.items())]
 
+    return []
+
+
+def _pages_from_json(path: Path) -> list[Page]:
+    """兼容 structured_content（block.content 是字符串）与 middle_json（content 是数组）。"""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return []
+
+    raw_pages = data.get("pages") if isinstance(data, dict) else None
+    if not raw_pages:
+        return []
+
+    pages: list[Page] = []
+    for page in raw_pages:
+        text = _blocks_text(page.get("blocks", []))
+        text = _sanitize(text)
+        if text:
+            pages.append(Page(page_no=int(page.get("page_idx", len(pages))) + 1, text=text))
     return pages
+
+
+def _blocks_text(blocks) -> str:
+    """把一个页面的 blocks 拼成纯文本，跳过纯图片块。"""
+    pieces: list[str] = []
+    for block in blocks or []:
+        if not isinstance(block, dict):
+            continue
+        if block.get("type") in ("image", "figure", "chart"):
+            continue
+        content = block.get("content")
+        if isinstance(content, str):
+            pieces.append(content)
+        elif isinstance(content, list):
+            for item in content:
+                if isinstance(item, dict):
+                    if item.get("type") in ("image", "image_base64"):
+                        continue
+                    value = item.get("content")
+                    if isinstance(value, str):
+                        pieces.append(value)
+                elif isinstance(item, str):
+                    pieces.append(item)
+    return "\n".join(p.strip() for p in pieces if p and p.strip())
 
 
 def _read_markdown(work_dir: Path) -> str:
@@ -153,12 +250,15 @@ def _read_markdown(work_dir: Path) -> str:
 # ---------------------------------------------------------------- 兜底
 def _parse_pymupdf(pdf_path: Path, work_dir: Path) -> ParseResult:
     try:
-        import fitz  # PyMuPDF
-    except ImportError as exc:
-        raise RuntimeError("PyMuPDF 也没装，无法解析 PDF") from exc
+        import pymupdf
+    except ImportError:
+        try:
+            import fitz as pymupdf  # 老版本
+        except ImportError as exc:
+            raise RuntimeError("PyMuPDF 也没装，无法解析 PDF") from exc
 
     pages: list[Page] = []
-    with fitz.open(str(pdf_path)) as doc:
+    with pymupdf.open(str(pdf_path)) as doc:
         for index, page in enumerate(doc):
             text = page.get_text("text").strip()
             if text:

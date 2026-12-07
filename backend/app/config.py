@@ -51,6 +51,8 @@ CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "1800"))
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "150"))
 RETRIEVE_TOP_N = int(os.getenv("RETRIEVE_TOP_N", "8"))
 FTS_CANDIDATES = int(os.getenv("FTS_CANDIDATES", "16"))
+# 单篇文档正文上限（字符）。超过就截断，防止 base64 之类的东西把切块数撑到上千。
+MAX_DOC_CHARS = int(os.getenv("MAX_DOC_CHARS", "400000"))
 
 # ---------- 服务 ----------
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-me")

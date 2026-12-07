@@ -26,6 +26,22 @@ def store_parsed(doc_id: int, result: ParseResult, work_dir: Path) -> dict:
     if not pages:
         raise ValueError("解析结果为空")
 
+    # 0) 先按字符上限裁剪页，再算偏移——顺序反了会让 source_offset 全部错位
+    kept, total = [], 0
+    for page in pages:
+        size = len(page.text.strip())
+        if kept and total + size > config.MAX_DOC_CHARS:
+            break
+        kept.append(page)
+        total += size + len(PAGE_SEP)
+    if len(kept) < len(pages):
+        print(
+            f"[postprocess] 文档 {doc_id} 共 {len(pages)} 页，超过字符上限 "
+            f"{config.MAX_DOC_CHARS}，只保留前 {len(kept)} 页",
+            flush=True,
+        )
+    pages = kept
+
     # 1) 归一化全文 + 每页偏移
     pieces: list[str] = []
     cursor = 0
