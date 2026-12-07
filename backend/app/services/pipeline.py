@@ -97,6 +97,7 @@ def run_task(task_id: int) -> bool:
 
         # ---- 阶段 2：逐块抽取 ----
         _set(task_id, status="extracting", stage=f"抽取事件（{len(chunks)} 个片段）", progress=40)
+        doc_dates = _doc_dates(docs)
         collected: list[dict] = []
         total = len(chunks)
         for index, chunk in enumerate(chunks, start=1):
@@ -104,7 +105,8 @@ def run_task(task_id: int) -> bool:
                 _set(task_id, status="cancelled", stage="已取消", progress=0,
                      finished_at=_now())
                 return True
-            doc_date = postprocess.guess_doc_date(chunk["text"])
+            # 文档级日期优先：新闻里"11月18日"常省略年份，只能靠全文第一个日期补
+            doc_date = doc_dates.get(chunk["doc_id"]) or postprocess.guess_doc_date(chunk["text"])
             try:
                 collected.extend(extraction.extract_chunk(chunk, task["query_text"], doc_date))
             except Exception as exc:  # 单块失败不拖垮整个任务
@@ -144,6 +146,20 @@ def _task_docs(task_id: int) -> list[dict]:
             WHERE td.task_id = ?""",
         (task_id,),
     )
+
+
+def _doc_dates(docs: list[dict]) -> dict[int, str | None]:
+    """每篇文档取第一个出现的日期，作为"事件没写年份"时的年份来源。"""
+    dates: dict[int, str | None] = {}
+    for doc in docs:
+        path = doc.get("normalized_text_path") or doc.get("md_path")
+        text = ""
+        if path:
+            candidate = Path(path)
+            if candidate.exists():
+                text = candidate.read_text(encoding="utf-8", errors="replace")[:6000]
+        dates[doc["id"]] = postprocess.guess_doc_date(text) if text else None
+    return dates
 
 
 def _save_events(task: dict, events: list[dict]) -> None:
