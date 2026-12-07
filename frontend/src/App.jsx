@@ -9,6 +9,7 @@ import TimelinePanel from './components/TimelinePanel'
 import ReportPanel from './components/ReportPanel'
 import AdminDrawer from './components/AdminDrawer'
 import LoginPage from './components/LoginPage'
+import SwitchAccountModal from './components/SwitchAccountModal'
 
 /**
  * 布局：左侧会话历史 + 右侧工作区。
@@ -31,6 +32,7 @@ export default function App() {
   const [report, setReport] = useState(null)
   const [modalOpen, setModalOpen] = useState(false)
   const [adminOpen, setAdminOpen] = useState(false)
+  const [switchOpen, setSwitchOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sb') === '1')
 
   const token = localStorage.getItem('token')
@@ -144,6 +146,7 @@ export default function App() {
         onToggle={toggleSidebar}
         user={user}
         onOpenAdmin={() => setAdminOpen(true)}
+        onSwitchAccount={() => setSwitchOpen(true)}
         onChanged={() => {
           refreshDocs()
           refreshTasks()
@@ -225,6 +228,7 @@ export default function App() {
         onDocsChanged={refreshDocs}
       />
       <AdminDrawer open={adminOpen} onClose={() => setAdminOpen(false)} />
+      <SwitchAccountModal open={switchOpen} onClose={() => setSwitchOpen(false)} currentUser={user} />
     </div>
   )
 }

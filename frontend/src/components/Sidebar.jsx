@@ -41,6 +41,7 @@ export default function Sidebar({
   onToggle,
   user,
   onOpenAdmin,
+  onSwitchAccount,
   onChanged,
 }) {
   const groups = groupTasks(tasks)
@@ -91,11 +92,17 @@ export default function Sidebar({
           <div className="sb-tip">还没有分析记录。点上方「新建分析」开始。</div>
         )}
 
+        {tasks.length > 0 && !collapsed && (
+          <div className="sb-group" style={{ paddingBottom: 2 }}>
+            分析任务
+            <span>{tasks.length}</span>
+          </div>
+        )}
+
         {groups.map((group) => (
           <div key={group.label}>
             <div className="sb-group">
               {group.label}
-              <span>{group.items.length}</span>
             </div>
             {group.items.map((task) => {
               const meta = statusOf(task.status)
@@ -108,11 +115,17 @@ export default function Sidebar({
                   title={task.query_text}
                 >
                   <div className="ti-title">{task.query_text}</div>
+                  {task.event_titles && (
+                    <div className="ti-events" title={task.event_titles}>
+                      {task.event_titles}
+                    </div>
+                  )}
                   <div className="ti-meta">
                     <i className={`dot ${tone}`} />
                     <span>{task.event_count || 0} 事件</span>
                     <span>·</span>
                     <span>{meta.text}</span>
+                    <span className="ti-time">{task.created_at?.slice(5, 16)}</span>
                   </div>
                 </div>
               )
@@ -160,7 +173,12 @@ export default function Sidebar({
       </div>
 
       <div className="sb-foot">
-        <UserMenu user={user} onOpenAdmin={onOpenAdmin} collapsed={collapsed} />
+        <UserMenu
+          user={user}
+          onOpenAdmin={onOpenAdmin}
+          onSwitchAccount={onSwitchAccount}
+          collapsed={collapsed}
+        />
       </div>
     </aside>
   )

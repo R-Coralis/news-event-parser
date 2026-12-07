@@ -183,6 +183,21 @@ body {
   text-overflow: ellipsis;
 }
 
+.ti-events {
+  font-size: 10.5px;
+  color: var(--ink-4);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ti-time {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: #b6bcc6;
+}
+
 .ti-meta {
   display: flex;
   align-items: center;

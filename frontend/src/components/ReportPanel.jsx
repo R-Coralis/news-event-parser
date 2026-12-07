@@ -69,7 +69,7 @@ export default function ReportPanel({ task, report, onSaved }) {
     return (
       <div className="col">
         <div className="col-head">
-          <span className="col-title">报告</span>
+          <span className="col-title">报告预览区</span>
         </div>
         <Alert
           type={isActive(task.status) ? 'info' : 'warning'}
@@ -89,10 +89,11 @@ export default function ReportPanel({ task, report, onSaved }) {
   return (
     <div className="col">
       <div className="col-head">
-        <span className="col-title">报告 · v{report.version}</span>
+        <span className="col-title">报告预览区</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 11, color: '#a7aeb9' }}>
-            {dirty ? '编辑中…' : savedAt ? `已保存 ${savedAt.slice(11, 16)}` : ''}
+            v{report.version}
+            {dirty ? ' · 编辑中…' : savedAt ? ` · 已保存 ${savedAt.slice(11, 16)}` : ''}
           </span>
           <Button size="small" icon={<Save size={13} />} loading={saving} onClick={() => save(false)}>
             保存

@@ -62,7 +62,7 @@ async def upload(files: list[UploadFile] = File(...), user: dict = Depends(deps.
             )
             doc_id = cur.lastrowid
         pipeline.queue_parse(doc_id)
-        saved.append({**_doc_public(_get(doc_id, user["id"])), "reused": False})
+        saved.append({**_doc_public(_get(doc_id, user)), "reused": False})
 
     return {"documents": saved, "errors": errors}
 
@@ -82,7 +82,7 @@ def list_documents(user: dict = Depends(deps.current_user)):
 
 @router.get("/{doc_id}")
 def get_document(doc_id: int, user: dict = Depends(deps.current_user)):
-    doc = _get(doc_id, user["id"])
+    doc = _get(doc_id, user)
     return _doc_public(doc)
 
 
@@ -92,7 +92,7 @@ def get_pages(
     page: int | None = Query(default=None),
     user: dict = Depends(deps.current_user),
 ):
-    _get(doc_id, user["id"])
+    _get(doc_id, user)
     if page:
         row = db.query_one(
             "SELECT page_no, text, char_start, char_end FROM document_pages WHERE doc_id=? AND page_no=?",
@@ -115,7 +115,7 @@ def get_context(
     window: int = Query(default=300),
 ):
     """溯源用：给定全文偏移，返回该页的文字和要被高亮的区间。"""
-    _get(doc_id, user["id"])
+    _get(doc_id, user)
     page = db.query_one(
         "SELECT page_no, text, char_start FROM document_pages WHERE doc_id=? AND char_start<=? ORDER BY char_start DESC LIMIT 1",
         (doc_id, start),
@@ -136,7 +136,7 @@ def get_context(
 
 @router.post("/{doc_id}/reparse")
 def reparse(doc_id: int, user: dict = Depends(deps.current_user)):
-    _get(doc_id, user["id"])
+    _get(doc_id, user)
     db.execute("UPDATE documents SET status='uploaded', parse_error=NULL WHERE id=?", (doc_id,))
     pipeline.queue_parse(doc_id)
     return {"ok": True}
@@ -144,15 +144,25 @@ def reparse(doc_id: int, user: dict = Depends(deps.current_user)):
 
 @router.delete("/{doc_id}")
 def delete_document(doc_id: int, user: dict = Depends(deps.current_user)):
-    doc = _get(doc_id, user["id"])
+    # 删除是破坏性操作，只允许本人执行；管理员看得到但不代删
+    doc = db.query_one(
+        "SELECT * FROM documents WHERE id=? AND user_id=?", (doc_id, user["id"])
+    )
+    if not doc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "文档不存在")
     db.execute("DELETE FROM documents WHERE id=?", (doc_id,))
     Path(doc["stored_path"]).unlink(missing_ok=True)
     return {"ok": True}
 
 
 # ---------------------------------------------------------------- 内部
-def _get(doc_id: int, user_id: int) -> dict:
-    doc = db.query_one("SELECT * FROM documents WHERE id=? AND user_id=?", (doc_id, user_id))
+def _get(doc_id: int, user: dict) -> dict:
+    if deps.is_admin(user):
+        doc = db.query_one("SELECT * FROM documents WHERE id=?", (doc_id,))
+    else:
+        doc = db.query_one(
+            "SELECT * FROM documents WHERE id=? AND user_id=?", (doc_id, user["id"])
+        )
     if not doc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "文档不存在")
     return doc

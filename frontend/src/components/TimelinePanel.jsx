@@ -44,7 +44,7 @@ export default function TimelinePanel({ task, events, summary }) {
   return (
     <div className="col">
       <div className="col-head">
-        <span className="col-title">时间线</span>
+        <span className="col-title">时间线摘要区</span>
         <span style={{ fontSize: 11, color: '#a7aeb9' }}>
           {events.length > 0 ? `${events.length} 个事件` : ''}
         </span>

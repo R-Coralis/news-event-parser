@@ -92,7 +92,7 @@ export default function NewAnalysisModal({ open, onClose, docs, onCreated, onDoc
       }
     >
       <div style={{ paddingTop: 6 }}>
-        <div className="form-label">1 · 上传材料（PDF，可多选）</div>
+        <div className="form-label">文件上传区（PDF，可多选，至少支持 3 个）</div>
         <Upload.Dragger
           multiple
           accept=".pdf"
@@ -121,7 +121,7 @@ export default function NewAnalysisModal({ open, onClose, docs, onCreated, onDoc
         )}
 
         <div className="form-label" style={{ marginTop: 18 }}>
-          2 · 选择文档
+          选择要分析的文档（仅已解析）
         </div>
         <Select
           mode="multiple"
@@ -135,7 +135,7 @@ export default function NewAnalysisModal({ open, onClose, docs, onCreated, onDoc
         />
 
         <div className="form-label" style={{ marginTop: 18 }}>
-          3 · 输入问题
+          查询事件区
         </div>
         <Input.TextArea
           rows={3}

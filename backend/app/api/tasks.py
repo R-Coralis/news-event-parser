@@ -36,7 +36,7 @@ def create_task(payload: TaskCreateIn, user: dict = Depends(deps.current_user)):
             "INSERT INTO task_documents (task_id, doc_id) VALUES (?,?)",
             [(task_id, doc_id) for doc_id in payload.doc_ids],
         )
-    return _get(task_id, user["id"])
+    return _get(task_id, user)
 
 
 @router.get("")
@@ -58,12 +58,12 @@ def list_tasks(user: dict = Depends(deps.current_user)):
 
 @router.get("/{task_id}")
 def get_task(task_id: int, user: dict = Depends(deps.current_user)):
-    return _get(task_id, user["id"])
+    return _get(task_id, user)
 
 
 @router.get("/{task_id}/events")
 def get_events(task_id: int, user: dict = Depends(deps.current_user)):
-    _get(task_id, user["id"])
+    _get(task_id, user)
     rows = db.query_all(
         """SELECT e.*, d.original_filename AS doc_name
              FROM events e JOIN documents d ON d.id = e.doc_id
@@ -76,7 +76,7 @@ def get_events(task_id: int, user: dict = Depends(deps.current_user)):
 
 @router.post("/{task_id}/cancel")
 def cancel_task(task_id: int, user: dict = Depends(deps.current_user)):
-    _get(task_id, user["id"])
+    _get(task_id, user)
     db.execute(
         "UPDATE analysis_tasks SET cancel_flag=1 WHERE id=? AND status NOT IN ('done','failed','cancelled')",
         (task_id,),
@@ -86,7 +86,7 @@ def cancel_task(task_id: int, user: dict = Depends(deps.current_user)):
 
 @router.post("/{task_id}/retry")
 def retry_task(task_id: int, user: dict = Depends(deps.current_user)):
-    task = _get(task_id, user["id"])
+    task = _get(task_id, user)
     if task["status"] not in ("failed", "cancelled"):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "只有失败或已取消的任务可以重试")
     db.execute(
@@ -101,7 +101,7 @@ def retry_task(task_id: int, user: dict = Depends(deps.current_user)):
 
 @router.get("/{task_id}/progress")
 def progress(task_id: int, user: dict = Depends(deps.current_user)):
-    task = _get(task_id, user["id"])
+    task = _get(task_id, user)
     return {
         "id": task["id"],
         "status": task["status"],
@@ -113,8 +113,14 @@ def progress(task_id: int, user: dict = Depends(deps.current_user)):
 
 
 # ---------------------------------------------------------------- 内部
-def _get(task_id: int, user_id: int) -> dict:
-    task = db.query_one("SELECT * FROM analysis_tasks WHERE id=? AND user_id=?", (task_id, user_id))
+def _get(task_id: int, user: dict) -> dict:
+    # 管理员可以查看任意用户的任务（选做要求），普通用户只能看自己的
+    if deps.is_admin(user):
+        task = db.query_one("SELECT * FROM analysis_tasks WHERE id=?", (task_id,))
+    else:
+        task = db.query_one(
+            "SELECT * FROM analysis_tasks WHERE id=? AND user_id=?", (task_id, user["id"])
+        )
     if not task:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "任务不存在")
     docs = db.query_all(

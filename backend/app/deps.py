@@ -25,3 +25,8 @@ def require_admin(user: dict) -> dict:
     if user.get("role") != "admin":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "需要管理员权限")
     return user
+
+
+def is_admin(user: dict) -> bool:
+    """管理员需要能看所有人的任务与报告，各资源读取处统一用这个判断。"""
+    return bool(user) and user.get("role") == "admin"

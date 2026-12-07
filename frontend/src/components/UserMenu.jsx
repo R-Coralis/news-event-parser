@@ -1,13 +1,13 @@
 import React from 'react'
 import { App as AntApp, Dropdown } from 'antd'
-import { ChevronDown, LogOut, Settings, Shield } from 'lucide-react'
+import { ChevronDown, LogOut, Repeat, Settings, Shield } from 'lucide-react'
 
 /**
  * 账号菜单。
  * 之前是一个没有文字、点了就退出的图标 —— 典型的破坏性操作误触。
  * 现在：头像即按钮 → 展开菜单 → 「退出登录」带文字、放在最后、红色，并且二次确认。
  */
-export default function UserMenu({ user, onOpenAdmin, collapsed }) {
+export default function UserMenu({ user, onOpenAdmin, onSwitchAccount, collapsed }) {
   const { modal } = AntApp.useApp()
   const name = user?.display_name || user?.username || '用户'
   const isAdmin = user?.role === 'admin'
@@ -51,6 +51,7 @@ export default function UserMenu({ user, onOpenAdmin, collapsed }) {
       label: '账号设置',
       disabled: true,
     },
+    { key: 'switch', icon: <Repeat size={14} />, label: '切换账号' },
     { type: 'divider' },
     { key: 'logout', icon: <LogOut size={14} />, label: '退出登录', danger: true },
   ]
@@ -58,6 +59,7 @@ export default function UserMenu({ user, onOpenAdmin, collapsed }) {
   const onClick = ({ key }) => {
     if (key === 'logout') confirmLogout()
     if (key === 'admin') onOpenAdmin?.()
+    if (key === 'switch') onSwitchAccount?.()
   }
 
   return (
