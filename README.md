@@ -114,56 +114,95 @@ mineru-kit parse test.pdf -o out.md --tier flash --ocr-mode txt
 
 ---
 
-## 五、用另一台机器做解析服务器（推荐：32GB + 独显那台）
+## 五、部署到"服务器"（32GB + 独显那台机器）
 
-本机不装 MinerU，解析全部交给那台机器。三个前提都在那台机器上做：
+两种模式，默认走 A。
 
-### 1. 拷过去什么
+### 模式 A：整台服务器（推荐，团队共用）
 
-只需要 `backend/` 整个目录（含 `requirements.txt`、`remote_parser.py`、`app/`）。
-不需要 `frontend/`、不需要 `data/`、不需要 `app.db`。
+那台机器承担全部：API + worker + MinerU + SQLite + 前端静态文件。其他人只用浏览器访问。
 
-### 2. 在那台机器上装环境
+**1. 拉代码**（已提交 dist，不需要装 Node）
 
 ```bash
-pip install -r requirements.txt
+git clone git@github.com:R-Coralis/news-event-parser.git
+cd news-event-parser
+pip install -r backend/requirements.txt
 pip install -U "mineru>=4.0,<5" -i https://mirrors.aliyun.com/pypi/simple
-
-set MINERU_MODEL_SOURCE=modelscope        # Git Bash 用 export
-mineru-kit check                          # 或 mineru-kit --help，确认命令可用
-mineru-kit parse test.pdf -o out.md --tier standard   # 先单独验证一次
+set MINERU_MODEL_SOURCE=modelscope
 ```
 
-有 6GB 以上显存就 `PARSER_TIER=standard`；纯 CPU 就 `flash`。
+**2. 配置 `.env`**（放在仓库根目录，不要提交）
 
-### 3. 起服务 + 放行端口
+```
+DASHSCOPE_API_KEY=sk-...
+DASHSCOPE_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+LLM_MODEL=qwen-plus
+LLM_MOCK=0
+
+PARSER_BACKEND=local
+PARSER_TIER=standard
+PARSER_OCR_MODE=ocr
+
+SECRET_KEY=换一段随机字符串
+HOST=0.0.0.0
+PORT=8000
+```
+
+> `HOST=0.0.0.0` 是关键，写 `127.0.0.1` 只有本机能访问。
+
+**3. 建库 + 起两个进程**
+
+```bash
+cd backend
+python scripts/init_db.py admin 你的密码
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000    # 窗口一
+python -m app.worker                                          # 窗口二
+```
+
+放行端口（管理员 PowerShell）：
+
+```powershell
+netsh advfirewall firewall add rule name="news-parser" dir=in action=allow protocol=TCP localport=8000
+```
+
+**4. 跨网段访问用 Tailscale**
+
+校园网不同楼层的机器常常互相 ping 不通（实测 10.17.x 与 10.19.x 之间 TCP 全超时）。
+两端装 [Tailscale](https://tailscale.com/download)、登录同一账号，各得一个固定的 `100.x.x.x`，
+然后直接访问 `http://100.x.x.x:8000`，不需要改任何代码。
+
+### 模式 B：只把解析外置（本机内存够用时）
+
+本机跑 API + worker + 数据库，只把 PDF 解析丢给那台机器。
+
+服务器端：
 
 ```bash
 cd backend
 python -m uvicorn remote_parser:app --host 0.0.0.0 --port 8100
 ```
 
-或双击 `run_remote_parser.bat`。然后放行 8100（管理员 PowerShell）：
-
-```powershell
-netsh advfirewall firewall add rule name="mineru-remote" dir=in action=allow protocol=TCP localport=8100
-```
-
-验证：在**主服务这台机器**上 `curl http://<那台IP>:8100/health` 应返回 `{"ok":true,...}`。
-
-### 4. 主服务这边填地址
-
-`.env`：
+主服务 `.env`：
 
 ```
 PARSER_BACKEND=remote
-PARSER_REMOTE_URL=http://192.168.x.x:8100
+PARSER_REMOTE_URL=http://<那台机器>:8100
 ```
 
-改完重启 API 和 worker 生效。
+地址留空或那台机器没开时，自动降级为 PyMuPDF（结果差但不会报错）。
 
-> 地址留空或那台机器没开时，会自动降级为 PyMuPDF 解析（结果差但不会报错）。
-> 想要"断网也能演示"，提前把要用的 PDF 解析好、结果留在 `data/` 和 `app.db` 里，演示时直接命中缓存。
+### 两种模式怎么选
+
+| | 模式 A 整机 | 模式 B 只外置解析 |
+|---|---|---|
+| 内存压力 | 全在那台机器，本机零负担 | 本机要扛 API + 数据库 |
+| 数据在哪 | 服务器一处，团队共享同一份 | 各自一份，容易分叉 |
+| 演示依赖 | 要有网络到那台机器 | 本机断网也能演（解析结果已落库） |
+| 适合 | 三个人一起用、统一数据 | 单机演示为主 |
+
+> 无论哪种模式，"断网也能演示"都靠同一招：提前把要用的 PDF 解析好，
+> 结果留在 `data/` 和 `app.db` 里，演示时命中缓存秒出。
 
 ---
 
