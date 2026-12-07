@@ -985,10 +985,27 @@ html[data-theme='glass'] .doci:hover {
 
 .theme-swatch {
   display: block;
-  height: 46px;
+  height: 54px;
   border-radius: 8px;
   position: relative;
   border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.sw-side {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 26%;
+  border-right: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.sw-line {
+  position: absolute;
+  left: 34%;
+  height: 4px;
+  border-radius: 2px;
 }
 
 .theme-check {
@@ -1015,6 +1032,40 @@ html[data-theme='glass'] .doci:hover {
   font-size: var(--fs-1);
   color: var(--ink-3);
   line-height: 1.5;
+}
+
+/* ---------------- 弹层：显式给底色，避免透出背后的内容 ---------------- */
+.ant-modal .ant-modal-content {
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 64px rgba(16, 24, 40, 0.18);
+  padding: 22px 24px 20px;
+}
+
+.ant-modal .ant-modal-header {
+  background: transparent;
+  margin-bottom: 14px;
+}
+
+.ant-modal .ant-modal-title {
+  font-size: var(--fs-4);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ant-modal .ant-modal-close {
+  color: var(--ink-3);
+}
+
+html[data-theme='glass'] .ant-modal .ant-modal-content {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(28px) saturate(180%);
+  border-color: rgba(255, 255, 255, 0.9);
+}
+
+html[data-theme='dark'] .ant-modal .ant-modal-content {
+  background: #171b21;
+  border-color: #2a2f38;
 }
 
 /* ---------------- 管理员 · 存储统计 ---------------- */

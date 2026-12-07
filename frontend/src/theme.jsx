@@ -83,7 +83,6 @@ export function ThemeProvider({ children }) {
         Button: { primaryShadow: 'none', defaultShadow: 'none' },
         Table: { headerBg: 'transparent' },
         Segmented: { itemSelectedBg: dark ? '#232830' : '#ffffff' },
-        Modal: { contentBg: dark ? '#14171c' : undefined },
       },
     }
   }, [pref])

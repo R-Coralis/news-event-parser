@@ -81,10 +81,12 @@ export default function App() {
     return () => clearInterval(timer)
   }, [token, refreshTasks])
 
-  // 支持 ?task=12 直接打开某个任务
+  // 支持 ?task=12 直接打开某个任务；?settings=1 直接打开账号设置
   useEffect(() => {
-    const tid = new URLSearchParams(window.location.search).get('task')
+    const params = new URLSearchParams(window.location.search)
+    const tid = params.get('task')
     if (tid) setSelectedId(Number(tid))
+    if (params.get('settings') === '1') setSettingsOpen(true)
   }, [])
 
   useEffect(() => {

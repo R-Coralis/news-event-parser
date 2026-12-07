@@ -7,24 +7,39 @@ import { useTheme } from '../theme'
 export default function SettingsModal({ open, onClose }) {
   const { pref, setPref, themes, sizes } = useTheme()
 
-  const preview = (key) => {
+  const swatch = (key) => {
     if (key === 'glass') {
-      return 'linear-gradient(135deg, #e8f0ff 0%, #f6f0ff 40%, #eefaf4 100%)'
+      return {
+        background:
+          'linear-gradient(135deg, #cfe0ff 0%, #f0e2ff 45%, #cdf0e0 100%)',
+        side: 'rgba(255,255,255,0.55)',
+        line: 'rgba(17,20,21,0.16)',
+      }
     }
     if (key === 'dark') {
-      return 'linear-gradient(135deg, #1b1f26 0%, #0f1115 100%)'
+      return {
+        background: 'linear-gradient(135deg, #1b2029 0%, #0f1115 100%)',
+        side: 'rgba(255,255,255,0.08)',
+        line: 'rgba(255,255,255,0.28)',
+      }
     }
-    return 'linear-gradient(135deg, #ffffff 0%, #f4f6f9 100%)'
+    return {
+      background: 'linear-gradient(135deg, #ffffff 0%, #f3f5f8 100%)',
+      side: 'rgba(0,0,0,0.04)',
+      line: 'rgba(17,20,21,0.18)',
+    }
   }
 
   return (
-    <Modal open={open} onCancel={onClose} title="账号设置" width={480} centered footer={null}>
-      <div className="form-label" style={{ marginTop: 4 }}>
+    <Modal open={open} onCancel={onClose} title="账号设置" width={520} centered footer={null}>
+      <div className="form-label" style={{ marginTop: 2 }}>
         界面风格
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginBottom: 22 }}>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 24 }}>
         {Object.entries(themes).map(([key, item]) => {
           const active = pref.theme === key
+          const s = swatch(key)
           return (
             <button
               key={key}
@@ -32,7 +47,10 @@ export default function SettingsModal({ open, onClose }) {
               onClick={() => setPref({ theme: key })}
               className={`theme-card${active ? ' active' : ''}`}
             >
-              <span className="theme-swatch" style={{ background: preview(key) }}>
+              <span className="theme-swatch" style={{ background: s.background }}>
+                <span className="sw-side" style={{ background: s.side }} />
+                <span className="sw-line" style={{ top: '38%', width: '46%', background: s.line }} />
+                <span className="sw-line" style={{ top: '58%', width: '64%', background: s.line }} />
                 {active && (
                   <span className="theme-check">
                     <Check size={12} />
@@ -54,8 +72,17 @@ export default function SettingsModal({ open, onClose }) {
         options={Object.entries(sizes).map(([key, item]) => ({ value: key, label: item.name }))}
       />
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 24 }}>
-        <span style={{ fontSize: 11.5, color: '#a7aeb9' }}>设置保存在本地浏览器，换设备需重设</span>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginTop: 22,
+          paddingTop: 16,
+          borderTop: '1px solid var(--line)',
+        }}
+      >
+        <span style={{ fontSize: 11.5, color: '#a7aeb9' }}>设置只保存在这台浏览器，换设备需重设</span>
         <Button size="small" onClick={() => setPref({ theme: 'simple', size: 'm' })}>
           恢复默认
         </Button>
