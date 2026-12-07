@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Button, Popconfirm, Tooltip, message } from 'antd'
 import {
   PanelLeftClose,
@@ -47,6 +47,29 @@ export default function Sidebar({
 }) {
   const groups = groupTasks(tasks)
   const parsing = docs.filter((d) => d.status === 'uploaded' || d.status === 'parsing').length
+
+  // 解析进度：后端没有真实百分比，用"已用时间 / 预计时间"估算
+  // 预计时间 = 页数 × 每页秒数 + 首次加载模型的固定开销（实测 4060 上约 4.5 秒/页）
+  const parseStart = useRef({})
+  const [, tick] = useState(0)
+
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  docs.forEach((doc) => {
+    const busyNow = doc.status === 'uploaded' || doc.status === 'parsing'
+    if (busyNow && !parseStart.current[doc.id]) parseStart.current[doc.id] = Date.now()
+    if (!busyNow && parseStart.current[doc.id]) delete parseStart.current[doc.id]
+  })
+
+  const progressOf = (doc) => {
+    const startedAt = parseStart.current[doc.id] || Date.now()
+    const elapsed = Math.max(0, (Date.now() - startedAt) / 1000)
+    const estimate = Math.max(12, (doc.page_count || 8) * 4.5 + 8)
+    return { elapsed, estimate, percent: Math.min(95, Math.round((elapsed / estimate) * 100)) }
+  }
 
   const reparse = async (id, event) => {
     event.stopPropagation()
@@ -144,23 +167,46 @@ export default function Sidebar({
 
         {docs.map((doc) => {
           const meta = docStatusOf(doc.status)
+          const busy = doc.status === 'uploaded' || doc.status === 'parsing'
+          const prog = busy ? progressOf(doc) : null
           return (
-            <div className="doci" key={doc.id} title={`${doc.original_filename} · ${meta.text}`}>
-              <i className={`dot ${doc.status === 'parsed' ? 'ok' : doc.status === 'failed' ? 'bad' : 'run'}`} />
-              <span className="doci-name">{doc.original_filename}</span>
-              <span className="doci-actions">
-                <Tooltip title="重新解析">
-                  <Button
-                    type="text"
-                    size="small"
-                    icon={<RefreshCw size={12} />}
-                    onClick={(event) => reparse(doc.id, event)}
-                  />
-                </Tooltip>
-                <Popconfirm title="删除这篇文档？" onConfirm={() => remove(doc.id)}>
-                  <Button type="text" size="small" icon={<Trash2 size={12} />} />
-                </Popconfirm>
-              </span>
+            <div className="doci-wrap" key={doc.id}>
+              <div className="doci" title={`${doc.original_filename} · ${meta.text}`}>
+                <i
+                  className={`dot ${
+                    doc.status === 'parsed' ? 'ok' : doc.status === 'failed' ? 'bad' : 'run'
+                  }`}
+                />
+                <span className="doci-name">{doc.original_filename}</span>
+                <span className="doci-actions">
+                  <Tooltip title="重新解析">
+                    <Button
+                      type="text"
+                      size="small"
+                      icon={<RefreshCw size={12} />}
+                      onClick={(event) => reparse(doc.id, event)}
+                    />
+                  </Tooltip>
+                  <Popconfirm title="删除这篇文档？" onConfirm={() => remove(doc.id)}>
+                    <Button type="text" size="small" icon={<Trash2 size={12} />} />
+                  </Popconfirm>
+                </span>
+              </div>
+
+              {busy && (
+                <div className="doci-progress">
+                  <div className="mini-progress">
+                    <i style={{ width: `${prog.percent}%`, animation: 'none' }} />
+                  </div>
+                  <span className="doci-progress-text">
+                    {doc.status === 'uploaded'
+                      ? '排队中…'
+                      : `${Math.round(prog.elapsed)}s / 约 ${Math.round(prog.estimate)}s · ${
+                          doc.page_count ? `${doc.page_count} 页` : '解析中'
+                        }`}
+                  </span>
+                </div>
+              )}
             </div>
           )
         })}

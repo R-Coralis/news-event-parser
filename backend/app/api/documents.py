@@ -54,11 +54,14 @@ async def upload(files: list[UploadFile] = File(...), user: dict = Depends(deps.
         stored_path = config.UPLOAD_DIR / stored_name
         stored_path.write_bytes(content)
 
+        # 上传时先读一次页数：解析前就能给前端一个"总页数"，用来估进度
+        page_count = _count_pages(stored_path)
+
         with db.transaction() as conn:
             cur = conn.execute(
-                """INSERT INTO documents (user_id, original_filename, stored_path, file_hash, file_size)
-                   VALUES (?,?,?,?,?)""",
-                (user["id"], name, str(stored_path), digest, len(content)),
+                """INSERT INTO documents (user_id, original_filename, stored_path, file_hash, file_size, page_count)
+                   VALUES (?,?,?,?,?,?)""",
+                (user["id"], name, str(stored_path), digest, len(content), page_count),
             )
             doc_id = cur.lastrowid
         pipeline.queue_parse(doc_id)
@@ -156,6 +159,17 @@ def delete_document(doc_id: int, user: dict = Depends(deps.current_user)):
 
 
 # ---------------------------------------------------------------- 内部
+def _count_pages(path: Path) -> int:
+    """上传时数一下页数，纯本地操作，几十毫秒。拿不到就返回 0。"""
+    try:
+        import pymupdf
+
+        with pymupdf.open(str(path)) as doc:
+            return doc.page_count
+    except Exception:
+        return 0
+
+
 def _get(doc_id: int, user: dict) -> dict:
     if deps.is_admin(user):
         doc = db.query_one("SELECT * FROM documents WHERE id=?", (doc_id,))

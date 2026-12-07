@@ -35,7 +35,8 @@ LLM_MODEL = os.getenv("LLM_MODEL", "qwen-plus")
 PARSER_BACKEND = os.getenv("PARSER_BACKEND", "local")
 PARSER_REMOTE_URL = os.getenv("PARSER_REMOTE_URL", "")
 PARSER_TIER = os.getenv("PARSER_TIER", "flash")
-PARSER_OCR_MODE = os.getenv("PARSER_OCR_MODE", "txt")
+# auto：先看 PDF 有没有文本层，有就走 txt（快得多），没有才跑 OCR
+PARSER_OCR_MODE = os.getenv("PARSER_OCR_MODE", "auto")
 
 # ---------- 大模型行为 ----------
 # LLM_MOCK=1 时完全不发网络请求，用规则生成"像样"的结果。

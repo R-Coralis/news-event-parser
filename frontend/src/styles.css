@@ -302,6 +302,23 @@ body {
   display: flex;
 }
 
+.doci-progress {
+  padding: 0 10px 8px 22px;
+}
+
+.doci-progress .mini-progress {
+  margin-top: 0;
+  height: 3px;
+}
+
+.doci-progress-text {
+  display: block;
+  margin-top: 3px;
+  font-size: 10px;
+  color: var(--ink-4);
+  font-variant-numeric: tabular-nums;
+}
+
 /* 底部用户区 */
 .sb-foot {
   flex: none;

@@ -89,14 +89,45 @@ def _parse_remote(pdf_path: Path, work_dir: Path) -> ParseResult:
 
 
 # ---------------------------------------------------------------- 本机 MinerU
-def _mineru_commands() -> list[tuple[str, list[str]]]:
+def _ocr_mode_for(pdf_path: Path) -> str:
+    """决定这一篇要不要跑 OCR。
+
+    文本型 PDF（网页另存、Word 导出）本身带文本层，硬跑 OCR 是纯浪费：
+    同一篇 12 页的稿子，ocr 模式比 txt 慢一截，识别质量还未必更好。
+    只有扫描件/截图型才真的需要 OCR。
+    """
+    if config.PARSER_OCR_MODE != "auto":
+        return config.PARSER_OCR_MODE
+
+    try:
+        import pymupdf
+    except ImportError:
+        return "txt"
+
+    try:
+        with pymupdf.open(str(pdf_path)) as doc:
+            chars = 0
+            for index, page in enumerate(doc):
+                if index >= 5:
+                    break
+                chars += len(page.get_text("text").strip())
+        # 前 5 页累计 300 字以上，基本可以断定是文本型
+        return "txt" if chars >= 300 else "ocr"
+    except Exception:
+        return "txt"
+
+
+def _mineru_commands(pdf_path: Path) -> list[tuple[str, list[str]]]:
     """按优先级返回候选命令。第一条带 --format zip，能拿到分页结构。"""
+    mode = _ocr_mode_for(pdf_path)
+    print(f"[parser] {pdf_path.name} 采用 ocr-mode={mode}", flush=True)
+
     cmds: list[tuple[str, list[str]]] = []
     if shutil.which("mineru-kit"):
         base = [
             "mineru-kit", "parse", "{pdf}", "-o", "{out}",
             "--tier", config.PARSER_TIER,
-            "--ocr-mode", config.PARSER_OCR_MODE,
+            "--ocr-mode", mode,
         ]
         cmds.append(("mineru-kit", base + ["--format", "zip"]))
         cmds.append(("mineru-kit", base))
@@ -107,7 +138,7 @@ def _mineru_commands() -> list[tuple[str, list[str]]]:
 
 
 def _parse_mineru(pdf_path: Path, work_dir: Path) -> ParseResult:
-    candidates = _mineru_commands()
+    candidates = _mineru_commands(pdf_path)
     if not candidates:
         raise RuntimeError("没有安装 mineru，命令不存在")
 
