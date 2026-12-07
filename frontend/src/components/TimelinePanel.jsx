@@ -1,21 +1,32 @@
 import React, { useEffect, useState } from 'react'
-import { Alert, Drawer, Empty, Space, Spin, Tag, Timeline, Typography } from 'antd'
+import { Alert, Drawer, Empty, Spin, Tag } from 'antd'
 import dayjs from 'dayjs'
 import api from '../api'
-import { EVENT_TYPE_COLOR, isActive, statusOf } from '../constants'
+import { EVENT_DOT, isActive, statusOf } from '../constants'
 
-// 时间线区：按时间顺序展示事件节点，点击节点在抽屉里看详情 + 原文高亮
+function formatWhen(event) {
+  if (!event.sort_time) return '待确认'
+  const precision = event.time_precision
+  if (precision === 'year') return dayjs(event.sort_time).format('YYYY')
+  if (precision === 'month') return dayjs(event.sort_time).format('YYYY-MM')
+  if (precision === 'unknown') return '待确认'
+  return dayjs(event.sort_time).format('YYYY-MM-DD')
+}
+
+// 时间线摘要区：按时间排序的事件节点，点击查看详情与原文高亮
 export default function TimelinePanel({ task, events, summary }) {
   const [current, setCurrent] = useState(null)
   const [context, setContext] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [summaryOpen, setSummaryOpen] = useState(false)
 
   useEffect(() => {
     setCurrent(null)
     setContext(null)
+    setSummaryOpen(false)
   }, [task?.id])
 
-  // 打开抽屉时再去取原文，避免时间线一次拉一堆正文
+  // 打开抽屉时再去取原文，避免一次拉一堆正文
   useEffect(() => {
     if (!current?.source_offset) {
       setContext(null)
@@ -24,161 +35,147 @@ export default function TimelinePanel({ task, events, summary }) {
     setLoading(true)
     api
       .get(`/documents/${current.doc_id}/context`, {
-        params: {
-          start: current.source_offset.start,
-          end: current.source_offset.end,
-        },
+        params: { start: current.source_offset.start, end: current.source_offset.end },
       })
       .then(({ data }) => setContext(data))
       .catch(() => setContext(null))
       .finally(() => setLoading(false))
   }, [current])
 
+  const head = (extra) => (
+    <div className="panel-head">
+      <div className="panel-title">
+        时间线摘要区
+        {events.length > 0 && <span className="panel-badge">{events.length} 个节点</span>}
+      </div>
+      {extra}
+    </div>
+  )
+
   if (!task) {
     return (
-      <div className="panel">
-        <div className="panel-title">时间线摘要区</div>
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="先在上方选择一个任务" />
-      </div>
+      <section className="panel">
+        {head()}
+        <div className="panel-body">
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="先在上方选择一个任务" />
+        </div>
+      </section>
     )
   }
 
   if (isActive(task.status)) {
     return (
-      <div className="panel">
-        <div className="panel-title">时间线摘要区</div>
-        <Alert
-          type="info"
-          showIcon
-          message={`任务正在处理：${task.stage || statusOf(task.status).text}`}
-          description="处理完成后这里会显示按时间排序的事件节点。"
-        />
-      </div>
+      <section className="panel">
+        {head()}
+        <div className="panel-body">
+          <Alert
+            type="info"
+            showIcon
+            message={`处理中：${task.stage || statusOf(task.status).text}`}
+            description="完成后这里会按时间顺序列出事件节点。"
+            style={{ borderRadius: 10 }}
+          />
+        </div>
+      </section>
     )
   }
 
   if (task.status === 'failed') {
     return (
-      <div className="panel">
-        <div className="panel-title">时间线摘要区</div>
-        <Alert
-          type="error"
-          showIcon
-          message={`任务失败（阶段：${task.error_stage || '未知'}）`}
-          description={task.error_msg || '请检查文档解析或模型配置后重试'}
-        />
-      </div>
+      <section className="panel">
+        {head()}
+        <div className="panel-body">
+          <Alert
+            type="error"
+            showIcon
+            message={`任务失败（阶段：${task.error_stage || '未知'}）`}
+            description={task.error_msg || '请检查文档解析或模型配置后重试'}
+            style={{ borderRadius: 10 }}
+          />
+        </div>
+      </section>
     )
   }
 
   return (
-    <div className="panel">
-      <div className="panel-title">时间线摘要区</div>
+    <section className="panel">
+      {head()}
+      <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        {summary && (
+          <>
+            <div
+              className={`tl-summary${summaryOpen ? ' expanded' : ''}`}
+              onClick={() => setSummaryOpen((prev) => !prev)}
+              title={summaryOpen ? '点击收起' : '点击展开全文'}
+            >
+              {summary}
+            </div>
+            <div className="tl-summary-more" onClick={() => setSummaryOpen((prev) => !prev)}>
+              {summaryOpen ? '收起摘要' : '展开摘要'}
+            </div>
+          </>
+        )}
 
-      {summary && (
-        <div
-          style={{
-            background: '#f6f8fb',
-            border: '1px solid #e8ebf0',
-            borderRadius: 8,
-            padding: '12px 14px',
-            fontSize: 13,
-            lineHeight: 1.8,
-            marginBottom: 16,
-            color: '#374151',
-          }}
-        >
-          {summary}
-        </div>
-      )}
-
-      {events.length === 0 ? (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有抽取到事件" />
-      ) : (
-        <div className="timeline-scroll">
-          <Timeline
-            items={events.map((event) => ({
-              color: {
-                red: 'red',
-                blue: 'blue',
-                purple: 'purple',
-                orange: 'orange',
-                green: 'green',
-              }[EVENT_TYPE_COLOR[event.event_type]] || 'gray',
-              children: (
-                <div
-                  style={{ cursor: 'pointer', paddingBottom: 2 }}
-                  onClick={() => setCurrent(event)}
-                >
-                  <div style={{ fontSize: 12, color: '#8a94a6', marginBottom: 2 }}>
-                    {event.sort_time ? dayjs(event.sort_time).format('YYYY-MM-DD') : '时间未知'}
-                  </div>
-                  <div className="timeline-node-title">
-                    {event.importance >= 4 && '★ '}
-                    {event.event_title}
-                  </div>
-                  <div className="timeline-node-meta">
-                    <Space size={6} wrap>
-                      <Tag color={EVENT_TYPE_COLOR[event.event_type] || 'default'} style={{ marginInlineEnd: 0 }}>
-                        {event.event_type || '其他'}
-                      </Tag>
-                      <span>{event.doc_name}</span>
-                      <span>第 {event.source_page} 页</span>
-                      {event.time_precision !== 'day' && (
-                        <Tag color="default" style={{ marginInlineEnd: 0 }}>
-                          时间{event.time_precision === 'unknown' ? '待确认' : '模糊'}
-                        </Tag>
-                      )}
-                    </Space>
+        {events.length === 0 ? (
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有抽取到事件" />
+        ) : (
+          <div className="timeline-scroll">
+            {events.map((event) => (
+              <div className="tl-item" key={event.event_id} onClick={() => setCurrent(event)}>
+                <div className="tl-date">{formatWhen(event)}</div>
+                <div className="tl-body">
+                  <span className={`tl-dot ${EVENT_DOT[event.event_type] || ''}`} />
+                  <div className="tl-title">{event.event_title}</div>
+                  <div className="tl-meta">
+                    <span>{event.event_type || '其他'}</span>
+                    <span>·</span>
+                    <span style={{ maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {event.doc_name}
+                    </span>
+                    <span>·</span>
+                    <span>第 {event.source_page} 页</span>
+                    {event.time_precision !== 'day' && <Tag style={{ marginInlineEnd: 0, fontSize: 10 }}>时间待确认</Tag>}
                   </div>
                 </div>
-              ),
-            }))}
-          />
-        </div>
-      )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       <Drawer
-        title="事件详情"
+        title={null}
         width={560}
         open={Boolean(current)}
         onClose={() => setCurrent(null)}
+        styles={{ body: { padding: '24px 26px' } }}
       >
         {current && (
           <>
-            <Typography.Title level={5} style={{ marginTop: 0 }}>
-              {current.event_title}
-            </Typography.Title>
-
-            <Space size={8} wrap style={{ marginBottom: 12 }}>
-              <Tag color={EVENT_TYPE_COLOR[current.event_type] || 'default'}>
-                {current.event_type || '其他'}
-              </Tag>
-              <span style={{ fontSize: 12, color: '#8a94a6' }}>
-                {current.sort_time || '时间未知'}（原文：{current.time_text || '未提及'}）
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+              <span style={{ fontSize: 11.5, color: '#9aa2ad', fontVariantNumeric: 'tabular-nums' }}>
+                {formatWhen(current)}
               </span>
-              <span style={{ fontSize: 12, color: '#8a94a6' }}>{current.eid}</span>
-            </Space>
+              <Tag style={{ marginInlineEnd: 0 }}>{current.event_type || '其他'}</Tag>
+              <span style={{ fontSize: 11.5, color: '#c9ced6' }}>{current.eid}</span>
+            </div>
 
-            <Typography.Paragraph style={{ fontSize: 14, lineHeight: 1.9 }}>
-              {current.event_text}
-            </Typography.Paragraph>
+            <h2 style={{ fontSize: 18, fontWeight: 600, margin: '0 0 12px', lineHeight: 1.5, letterSpacing: '-0.01em' }}>
+              {current.event_title}
+            </h2>
 
-            {current.actors?.length > 0 && (
-              <Typography.Paragraph style={{ fontSize: 13 }}>
-                <b>涉及主体：</b>
-                {current.actors.join('、')}
-              </Typography.Paragraph>
-            )}
+            <p style={{ fontSize: 13.5, lineHeight: 1.9, color: '#3d4653', marginBottom: 16 }}>{current.event_text}</p>
 
-            <Typography.Paragraph style={{ fontSize: 13, color: '#5b6472' }}>
-              <b>材料出处：</b>
-              {current.doc_name} · 第 {current.source_page} 页
-            </Typography.Paragraph>
+            <div style={{ fontSize: 12.5, color: '#6b7480', lineHeight: 2, marginBottom: 6 }}>
+              {current.actors?.length > 0 && <div>涉及主体：{current.actors.join('、')}</div>}
+              {current.location && <div>发生地点：{current.location}</div>}
+              <div>
+                材料出处：{current.doc_name} · 第 {current.source_page} 页
+              </div>
+              {current.time_text && <div>原文时间：{current.time_text}</div>}
+            </div>
 
-            <Typography.Title level={5} style={{ fontSize: 13 }}>
-              原文上下文（高亮为抽取依据）
-            </Typography.Title>
+            <div style={{ fontSize: 12, color: '#9aa2ad', margin: '18px 0 8px' }}>原文上下文（高亮为抽取依据）</div>
 
             {loading ? (
               <Spin />
@@ -194,17 +191,12 @@ export default function TimelinePanel({ task, events, summary }) {
                 showIcon
                 message="原文位置未能精确定位"
                 description={`该事件只能定位到第 ${current.source_page} 页，可能是模型摘抄与原文有出入。`}
+                style={{ borderRadius: 10 }}
               />
-            )}
-
-            {current.quote && (
-              <Typography.Paragraph style={{ marginTop: 12, fontSize: 12, color: '#8a94a6' }}>
-                抽取依据（原文摘抄）：{current.quote}
-              </Typography.Paragraph>
             )}
           </>
         )}
       </Drawer>
-    </div>
+    </section>
   )
 }

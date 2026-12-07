@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Button, Layout, Space, Tag, message } from 'antd'
+import { Button, Layout, Space, message } from 'antd'
 import { LogoutOutlined, SafetyCertificateOutlined } from '@ant-design/icons'
 import api from './api'
 import { isActive } from './constants'
@@ -11,7 +11,7 @@ import TimelinePanel from './components/TimelinePanel'
 import ReportPanel from './components/ReportPanel'
 import AdminDrawer from './components/AdminDrawer'
 
-// 主界面：上传区 + 查询区 + 任务列表 + 时间线 + 报告，五个区域同屏
+// 主界面：上传 → 查询 → 任务列表 → 时间线 → 报告
 export default function App() {
   const [user, setUser] = useState(() => {
     try {
@@ -53,26 +53,37 @@ export default function App() {
     }
   }, [])
 
-  // 首屏与登录后加载
   useEffect(() => {
     if (!token) return
     refreshDocs()
     refreshTasks()
   }, [token, refreshDocs, refreshTasks])
 
-  // 任务列表每 5 秒刷新一次
+  // 文档状态轮询：上传后不用手动刷新，解析完成会自己变
   useEffect(() => {
     if (!token) return undefined
-    const timer = setInterval(refreshTasks, 5000)
+    const timer = setInterval(refreshDocs, 2500)
+    return () => clearInterval(timer)
+  }, [token, refreshDocs])
+
+  // 任务列表轮询
+  useEffect(() => {
+    if (!token) return undefined
+    const timer = setInterval(refreshTasks, 4000)
     return () => clearInterval(timer)
   }, [token, refreshTasks])
 
-  // 选中任务时加载详情
   useEffect(() => {
     if (selectedId) loadTask(selectedId)
   }, [selectedId, loadTask])
 
-  // 处理中的任务每 2 秒查一次进度，到终态自动停
+  // 支持 ?task=12 直接打开某个任务，方便演示和分享
+  useEffect(() => {
+    const tid = new URLSearchParams(window.location.search).get('task')
+    if (tid) setSelectedId(Number(tid))
+  }, [])
+
+  // 处理中的任务 2 秒查一次，到终态自动停
   useEffect(() => {
     if (!task || !isActive(task.status)) return undefined
     const timer = setInterval(() => loadTask(task.id), 2000)
@@ -115,28 +126,42 @@ export default function App() {
     if (id === selectedId) loadTask(id)
   }
 
+  const focusOnTask = (id) => {
+    setSelectedId(id)
+    const url = new URL(window.location.href)
+    url.searchParams.set('task', id)
+    window.history.replaceState({}, '', url)
+    document.getElementById('detail-area')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  const name = user?.display_name || user?.username || '用户'
+
   return (
-    <Layout style={{ minHeight: '100vh', background: '#f5f7fa' }}>
-      <div className="app-header">
-        <div className="app-title">
-          新闻事件<span>智能解析</span>系统
+    <Layout style={{ minHeight: '100vh', background: 'transparent' }}>
+      <header className="app-header">
+        <div className="brand">
+          <span className="brand-mark">事</span>
+          新闻事件智能解析
+          <span className="brand-sub">Event Intelligence</span>
         </div>
-        <Space>
+
+        <div className="header-right">
           {user?.role === 'admin' && (
-            <Button size="small" icon={<SafetyCertificateOutlined />} onClick={() => setAdminOpen(true)}>
+            <Button size="small" type="text" icon={<SafetyCertificateOutlined />} onClick={() => setAdminOpen(true)}>
               管理员
             </Button>
           )}
-          <Tag>{user?.display_name || user?.username}</Tag>
-          <Button size="small" icon={<LogoutOutlined />} onClick={logout}>
-            退出
-          </Button>
-        </Space>
-      </div>
+          <span className="user-chip">
+            <span className="user-avatar">{name.slice(0, 1).toUpperCase()}</span>
+            {name}
+          </span>
+          <Button size="small" type="text" icon={<LogoutOutlined />} onClick={logout} />
+        </div>
+      </header>
 
       <div className="app-body">
         <div className="grid-top">
-          <UploadPanel docs={docs} onChanged={() => { refreshDocs(); refreshTasks() }} />
+          <UploadPanel docs={docs} onChanged={refreshDocs} />
           <QueryPanel docs={docs} onCreated={onTaskCreated} />
         </div>
 
@@ -144,13 +169,13 @@ export default function App() {
           <TaskListPanel
             tasks={tasks}
             selectedId={selectedId}
-            onSelect={setSelectedId}
+            onSelect={focusOnTask}
             onCancel={cancelTask}
             onRetry={retryTask}
           />
         </div>
 
-        <div className="grid-main stack-gap">
+        <div className="grid-main stack-gap" id="detail-area">
           <TimelinePanel task={task} events={events} summary={task?.timeline_summary} />
           <ReportPanel
             task={task}

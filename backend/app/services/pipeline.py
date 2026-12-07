@@ -120,6 +120,11 @@ def run_task(task_id: int) -> bool:
         ordered = timeline.assign_eid(task_id, deduped)
         _save_events(task, ordered)
 
+        # 一条事件都没抽到：直接给引导文案，不要生成"有概述却没事件"的自相矛盾报告
+        if not ordered:
+            _finish_empty(task_id, task)
+            return True
+
         # ---- 阶段 4：生成报告 ----
         _set(task_id, status="reporting", stage="生成时间线摘要与报告", progress=88)
         summary = timeline.summarize(ordered, task["query_text"])
@@ -216,14 +221,20 @@ def _save_report(task: dict, title: str, markdown: str) -> None:
 
 
 def _finish_empty(task_id: int, task: dict) -> None:
-    message = "未在所选文档中检索到相关内容，建议换用事件名称、机构名或人名提问。"
-    markdown = (
-        f"# {task['query_text'][:24]} · 事件分析报告\n\n"
-        f"> {message}\n\n## 一、事件概述\n\n{message}\n"
+    message = (
+        "没有从这批材料里抽到与该问题直接相关的事件。"
+        "本系统擅长抽取「发生了什么」，建议换一种问法，例如"
+        "「这件事的起因、经过和处置结果是什么」，或直接提到事件名、机构名、人名。"
     )
-    _save_report(task, f"{task['query_text'][:24]} · 事件分析报告", markdown)
-    _set(task_id, status="done", stage="未检索到相关事件", progress=100,
-         event_count=0, finished_at=_now())
+    title = f"{task['query_text'][:24]} · 事件分析报告"
+    markdown = (
+        f"# {title}\n\n"
+        f"> 关联查询：{task['query_text']}\n\n"
+        f"## 未能抽取到事件\n\n{message}\n"
+    )
+    _save_report(task, title, markdown)
+    _set(task_id, status="done", stage="未抽到事件", progress=100,
+         event_count=0, timeline_summary=None, finished_at=_now())
 
 
 def _cancelled(task_id: int) -> bool:

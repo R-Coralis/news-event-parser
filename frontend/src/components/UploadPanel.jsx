@@ -1,20 +1,10 @@
 import React, { useState } from 'react'
-import {
-  Button,
-  Empty,
-  List,
-  Popconfirm,
-  Space,
-  Tag,
-  Tooltip,
-  Upload,
-  message,
-} from 'antd'
-import { InboxOutlined, ReloadOutlined, DeleteOutlined } from '@ant-design/icons'
+import { Button, Empty, Popconfirm, Tooltip, Upload, message } from 'antd'
+import { DeleteOutlined, InboxOutlined, ReloadOutlined } from '@ant-design/icons'
 import api from '../api'
-import { DOC_STATUS } from '../constants'
+import { docStatusOf, pillClass } from '../constants'
 
-// 文件上传区：支持一次拖入多个 PDF，上传后由后台 worker 解析
+// 文件上传区：拖入 PDF，后台自动解析；状态由 App 定时刷新，无需手动刷新页面
 export default function UploadPanel({ docs, onChanged }) {
   const [fileList, setFileList] = useState([])
   const [uploading, setUploading] = useState(false)
@@ -32,9 +22,7 @@ export default function UploadPanel({ docs, onChanged }) {
       const { data } = await api.post('/documents', form)
       const ok = data.documents?.length || 0
       const reused = data.documents?.filter((d) => d.reused).length || 0
-      message.success(
-        `已提交 ${ok} 个文件${reused ? `（其中 ${reused} 个命中缓存，秒出）` : ''}`,
-      )
+      message.success(`已提交 ${ok} 个文件${reused ? `，其中 ${reused} 个命中缓存` : ''}`)
       if (data.errors?.length) message.warning(data.errors.join('；'))
       setFileList([])
       onChanged?.()
@@ -57,83 +45,91 @@ export default function UploadPanel({ docs, onChanged }) {
     onChanged?.()
   }
 
+  const parsing = docs.filter((d) => d.status === 'uploaded' || d.status === 'parsing').length
+
   return (
-    <div className="panel">
-      <div className="panel-title">文件上传区</div>
+    <section className="panel">
+      <div className="panel-head">
+        <div className="panel-title">
+          文件上传区
+          {docs.length > 0 && <span className="panel-badge">{docs.length}</span>}
+        </div>
+        {parsing > 0 && <span className={pillClass('run')}>解析中 {parsing}</span>}
+      </div>
 
-      <Upload.Dragger
-        multiple
-        accept=".pdf"
-        fileList={fileList}
-        beforeUpload={() => false}
-        onChange={({ fileList: next }) => setFileList(next)}
-        style={{ marginBottom: 12 }}
-      >
-        <p className="ant-upload-drag-icon">
-          <InboxOutlined />
-        </p>
-        <p className="ant-upload-text">点击或拖入 PDF 文件</p>
-        <p className="ant-upload-hint">一次最多 5 个，单个不超过 50MB</p>
-      </Upload.Dragger>
+      <div className="panel-body">
+        <Upload.Dragger
+          multiple
+          accept=".pdf"
+          fileList={fileList}
+          beforeUpload={() => false}
+          onChange={({ fileList: next }) => setFileList(next)}
+          className="dropzone"
+        >
+          <p className="ant-upload-drag-icon">
+            <InboxOutlined />
+          </p>
+          <p className="ant-upload-text">点击或拖入 PDF</p>
+          <p className="ant-upload-hint">一次最多 5 个 · 单个不超过 50MB</p>
+        </Upload.Dragger>
 
-      <Space style={{ marginBottom: 12 }}>
-        <Button type="primary" onClick={upload} loading={uploading} disabled={!fileList.length}>
-          开始上传（{fileList.length}）
-        </Button>
-        <Button onClick={() => setFileList([])} disabled={!fileList.length}>
-          清空
-        </Button>
-      </Space>
+        <div style={{ marginTop: 14 }}>
+          {docs.length === 0 ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有文档" />
+          ) : (
+            docs.map((doc) => {
+              const meta = docStatusOf(doc.status)
+              const busy = doc.status === 'uploaded' || doc.status === 'parsing'
+              return (
+                <div className="doc-row" key={doc.id}>
+                  <div className="doc-main">
+                    <div className="doc-name" title={doc.original_filename}>
+                      {doc.original_filename}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 3 }}>
+                      <span className={pillClass(meta.tone)}>{meta.text}</span>
+                      <span className="doc-meta">
+                        {doc.status === 'parsed'
+                          ? `${doc.page_count} 页 · ${doc.char_count} 字 · ${doc.parse_engine}`
+                          : doc.parse_error || (busy ? '正在解析…' : '等待调度')}
+                      </span>
+                    </div>
+                    {busy && (
+                      <div className="mini-progress">
+                        <i />
+                      </div>
+                    )}
+                  </div>
 
-      {docs.length === 0 ? (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有文档" />
-      ) : (
-        <List
-          size="small"
-          dataSource={docs}
-          style={{ maxHeight: 240, overflow: 'auto' }}
-          renderItem={(doc) => {
-            const meta = DOC_STATUS[doc.status] || { text: doc.status, color: 'default' }
-            return (
-              <List.Item
-                actions={[
-                  <Tooltip title="重新解析" key="re">
-                    <Button
-                      type="text"
-                      size="small"
-                      icon={<ReloadOutlined />}
-                      onClick={() => reparse(doc.id)}
-                    />
-                  </Tooltip>,
-                  <Popconfirm
-                    key="del"
-                    title="删除这篇文档及其解析结果？"
-                    onConfirm={() => remove(doc.id)}
-                  >
-                    <Button type="text" size="small" danger icon={<DeleteOutlined />} />
-                  </Popconfirm>,
-                ]}
-              >
-                <List.Item.Meta
-                  title={
-                    <Space size={6}>
-                      <span style={{ fontSize: 13 }}>{doc.original_filename}</span>
-                      <Tag color={meta.color}>{meta.text}</Tag>
-                    </Space>
-                  }
-                  description={
-                    <span style={{ fontSize: 12, color: '#8a94a6' }}>
-                      {doc.status === 'parsed'
-                        ? `${doc.page_count} 页 · ${doc.char_count} 字 · ${doc.parse_engine}`
-                        : doc.parse_error || '等待解析'}
-                    </span>
-                  }
-                />
-              </List.Item>
-            )
-          }}
-        />
-      )}
-    </div>
+                  <div className="doc-actions">
+                    <Tooltip title="重新解析">
+                      <Button type="text" size="small" icon={<ReloadOutlined />} onClick={() => reparse(doc.id)} />
+                    </Tooltip>
+                    <Popconfirm title="删除这篇文档及其解析结果？" onConfirm={() => remove(doc.id)}>
+                      <Button type="text" size="small" icon={<DeleteOutlined />} />
+                    </Popconfirm>
+                  </div>
+                </div>
+              )
+            })
+          )}
+        </div>
+      </div>
+
+      <div className="panel-foot">
+        {fileList.length ? (
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Button type="primary" onClick={upload} loading={uploading} block>
+              开始上传（{fileList.length}）
+            </Button>
+            <Button onClick={() => setFileList([])}>清空</Button>
+          </div>
+        ) : (
+          <div style={{ textAlign: 'center', fontSize: 11.5, color: '#9aa2ad' }}>
+            拖入或点击上方虚线区域选择文件
+          </div>
+        )}
+      </div>
+    </section>
   )
 }

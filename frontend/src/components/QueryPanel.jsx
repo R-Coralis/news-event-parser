@@ -1,9 +1,9 @@
 import React, { useState } from 'react'
-import { Button, Input, Select, Space, Switch, Tooltip, message } from 'antd'
-import { SearchOutlined } from '@ant-design/icons'
+import { Button, Input, Select, Switch, Tooltip, message } from 'antd'
+import { ArrowRightOutlined } from '@ant-design/icons'
 import api from '../api'
 
-// 查询事件区：选文档 + 输入问题，提交后生成一个"分析任务"
+// 查询事件区：选文档 + 提问 → 生成一个分析任务
 export default function QueryPanel({ docs, onCreated }) {
   const [query, setQuery] = useState('')
   const [docIds, setDocIds] = useState([])
@@ -28,7 +28,7 @@ export default function QueryPanel({ docs, onCreated }) {
         doc_ids: docIds,
         include_forecast: forecast,
       })
-      message.success('分析任务已创建，正在后台处理')
+      message.success('已创建分析任务')
       onCreated?.(data)
       setQuery('')
     } catch (error) {
@@ -39,59 +39,58 @@ export default function QueryPanel({ docs, onCreated }) {
   }
 
   return (
-    <div className="panel">
-      <div className="panel-title">查询事件区</div>
+    <section className="panel">
+      <div className="panel-head">
+        <div className="panel-title">查询事件区</div>
+        <span className="panel-badge">{parsedDocs.length} 篇可用</span>
+      </div>
 
-      <Select
-        mode="multiple"
-        placeholder="选择要从哪些文档中抽取事件（已解析的才能选）"
-        style={{ width: '100%', marginBottom: 10 }}
-        value={docIds}
-        onChange={setDocIds}
-        optionFilterProp="label"
-        options={parsedDocs.map((doc) => ({
-          value: doc.id,
-          label: doc.original_filename,
-        }))}
-      />
+      <div className="panel-body">
+        <Select
+          mode="multiple"
+          placeholder="选择要从哪些文档中抽取事件"
+          style={{ width: '100%', marginBottom: 12 }}
+          value={docIds}
+          onChange={setDocIds}
+          optionFilterProp="label"
+          maxTagCount="responsive"
+          options={parsedDocs.map((doc) => ({ value: doc.id, label: doc.original_filename }))}
+        />
 
-      <Input.TextArea
-        rows={3}
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder="例如：这起电池召回事件的起因、经过和结果是什么？"
-        onPressEnter={(event) => {
-          if (!event.shiftKey) {
-            event.preventDefault()
-            submit()
-          }
-        }}
-        style={{ marginBottom: 10 }}
-      />
+        <Input.TextArea
+          rows={4}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="例如：这起事件的起因、经过和处置结果是什么？"
+          onPressEnter={(event) => {
+            if (!event.shiftKey) {
+              event.preventDefault()
+              submit()
+            }
+          }}
+          style={{ marginBottom: 12, resize: 'none' }}
+        />
 
-      <Space style={{ marginBottom: 8 }}>
-        <Tooltip title={'生成报告时额外写一章「未来趋势预测」'}>
-          <span style={{ fontSize: 12, color: '#5b6472' }}>含趋势预测</span>
-        </Tooltip>
-        <Switch size="small" checked={forecast} onChange={setForecast} />
-      </Space>
-
-      <Button
-        type="primary"
-        block
-        icon={<SearchOutlined />}
-        loading={loading}
-        onClick={submit}
-        disabled={!parsedDocs.length}
-      >
-        开始分析
-      </Button>
-
-      {!parsedDocs.length && (
-        <div style={{ marginTop: 8, fontSize: 12, color: '#8a94a6' }}>
-          先在上方上传 PDF 并等待解析完成。
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Tooltip title="在报告里额外写一章「影响评估与未来趋势预测」">
+            <span style={{ fontSize: 12, color: '#6b7480' }}>生成趋势预测章节</span>
+          </Tooltip>
+          <Switch size="small" checked={forecast} onChange={setForecast} />
         </div>
-      )}
-    </div>
+      </div>
+
+      <div className="panel-foot">
+        <Button
+          type="primary"
+          block
+          icon={<ArrowRightOutlined />}
+          loading={loading}
+          onClick={submit}
+          disabled={!parsedDocs.length}
+        >
+          {parsedDocs.length ? '开始分析' : '请先上传并等待解析完成'}
+        </Button>
+      </div>
+    </section>
   )
 }

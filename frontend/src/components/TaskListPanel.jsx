@@ -1,96 +1,120 @@
 import React from 'react'
-import { Button, Empty, Progress, Space, Table, Tag, Tooltip } from 'antd'
+import { Button, Empty, Table, Tooltip } from 'antd'
 import { ReloadOutlined, StopOutlined } from '@ant-design/icons'
-import { isActive, statusOf } from '../constants'
+import { isActive, pillClass, statusOf } from '../constants'
 
-// 分析任务列表区：一次查询一行，五列信息齐全（查询内容/事件数量/事件名称/查询时间/状态）
+// 分析任务列表区：一次查询一行，五列信息齐全
 export default function TaskListPanel({ tasks, selectedId, onSelect, onCancel, onRetry }) {
   const columns = [
     {
       title: '查询内容',
       dataIndex: 'query_text',
-      ellipsis: true,
-      render: (text) => <span title={text}>{text}</span>,
+      render: (text) => (
+        <span className="task-query" title={text}>
+          {text}
+        </span>
+      ),
     },
     {
       title: '事件名称',
       dataIndex: 'event_titles',
-      width: 200,
-      ellipsis: true,
+      width: 250,
       render: (text) =>
-        text ? <span style={{ fontSize: 12, color: '#5b6472' }}>{text}</span> : '—',
+        text ? (
+          <span className="task-events" title={text}>
+            {text}
+          </span>
+        ) : (
+          <span style={{ color: '#c9ced6' }}>—</span>
+        ),
     },
     {
       title: '事件数',
       dataIndex: 'event_count',
-      width: 80,
+      width: 76,
       align: 'center',
-      render: (value) => (value ? <b>{value}</b> : '—'),
+      render: (value) =>
+        value ? (
+          <span style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{value}</span>
+        ) : (
+          <span style={{ color: '#c9ced6' }}>—</span>
+        ),
     },
     {
       title: '查询时间',
       dataIndex: 'created_at',
-      width: 150,
-      render: (value) => <span style={{ fontSize: 12, color: '#8a94a6' }}>{value}</span>,
+      width: 140,
+      render: (value) => <span className="task-time">{value?.slice(5, 16)}</span>,
     },
     {
       title: '任务状态',
       dataIndex: 'status',
-      width: 160,
+      width: 132,
       render: (status, row) => {
         const meta = statusOf(status)
+        const active = isActive(status)
         return (
-          <Space size={4} direction="vertical" style={{ width: '100%' }}>
-            <Tag color={meta.color} style={{ marginInlineEnd: 0 }}>
-              {meta.text}
-            </Tag>
-            {isActive(status) && (
-              <Progress percent={row.progress || 0} size="small" showInfo={false} />
+          <div>
+            <span className={pillClass(meta.tone)}>{meta.text}</span>
+            {active && row.progress > 0 && (
+              <div className="mini-progress" style={{ marginTop: 6, width: 84 }}>
+                <i style={{ width: `${Math.max(8, row.progress)}%`, animation: 'none' }} />
+              </div>
             )}
-          </Space>
+          </div>
         )
       },
     },
     {
-      title: '操作',
-      width: 110,
+      title: '',
+      width: 84,
+      align: 'right',
       render: (_, row) => (
-        <Space size={0} onClick={(event) => event.stopPropagation()}>
-          <Button type="link" size="small" onClick={() => onSelect(row.id)}>
-            查看
-          </Button>
+        <div onClick={(event) => event.stopPropagation()}>
           {isActive(row.status) ? (
             <Tooltip title="取消任务">
-              <Button type="link" size="small" danger icon={<StopOutlined />} onClick={() => onCancel(row.id)} />
+              <Button type="text" size="small" icon={<StopOutlined />} onClick={() => onCancel(row.id)} />
             </Tooltip>
           ) : (
             (row.status === 'failed' || row.status === 'cancelled') && (
               <Tooltip title="重试">
-                <Button type="link" size="small" icon={<ReloadOutlined />} onClick={() => onRetry(row.id)} />
+                <Button type="text" size="small" icon={<ReloadOutlined />} onClick={() => onRetry(row.id)} />
               </Tooltip>
             )
           )}
-        </Space>
+        </div>
       ),
     },
   ]
 
   return (
-    <div className="panel">
-      <div className="panel-title">分析任务列表区</div>
-      {tasks.length === 0 ? (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有分析任务" />
-      ) : (
-        <Table
-          rowKey="id"
-          size="small"
-          columns={columns}
-          dataSource={tasks}
-          pagination={{ pageSize: 6, size: 'small' }}
-          rowClassName={(row) => (row.id === selectedId ? 'ant-table-row-selected' : '')}
-          onRow={(row) => ({ onClick: () => onSelect(row.id), style: { cursor: 'pointer' } })}
-        />
-      )}
-    </div>
+    <section className="panel">
+      <div className="panel-head">
+        <div className="panel-title">
+          分析任务列表区
+          {tasks.length > 0 && <span className="panel-badge">{tasks.length}</span>}
+        </div>
+        <span style={{ fontSize: 11.5, color: '#9aa2ad' }}>点击任意一行查看时间线与报告</span>
+      </div>
+
+      <div className="panel-body flush">
+        {tasks.length === 0 ? (
+          <div style={{ padding: '32px 0' }}>
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有分析任务" />
+          </div>
+        ) : (
+          <Table
+            className="task-table"
+            rowKey="id"
+            size="small"
+            columns={columns}
+            dataSource={tasks}
+            pagination={tasks.length > 6 ? { pageSize: 6, size: 'small', showSizeChanger: false } : false}
+            rowClassName={(row) => (row.id === selectedId ? 'row-active' : '')}
+            onRow={(row) => ({ onClick: () => onSelect(row.id), style: { cursor: 'pointer' } })}
+          />
+        )}
+      </div>
+    </section>
   )
 }
