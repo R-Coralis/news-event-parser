@@ -4,7 +4,7 @@ import { MessageSquarePlus, RotateCcw, X } from 'lucide-react'
 import api from './api'
 import { isActive, pillClass, statusOf } from './constants'
 import Sidebar from './components/Sidebar'
-import NewAnalysisModal from './components/NewAnalysisModal'
+import Composer from './components/Composer'
 import TimelinePanel from './components/TimelinePanel'
 import ReportPanel from './components/ReportPanel'
 import AdminDrawer from './components/AdminDrawer'
@@ -31,7 +31,6 @@ export default function App() {
   const [task, setTask] = useState(null)
   const [events, setEvents] = useState([])
   const [report, setReport] = useState(null)
-  const [modalOpen, setModalOpen] = useState(false)
   const [adminOpen, setAdminOpen] = useState(false)
   const [switchOpen, setSwitchOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -117,6 +116,16 @@ export default function App() {
     window.history.replaceState({}, '', url)
   }
 
+  const startNew = () => {
+    setSelectedId(null)
+    setTask(null)
+    setEvents([])
+    setReport(null)
+    const url = new URL(window.location.href)
+    url.searchParams.delete('task')
+    window.history.replaceState({}, '', url)
+  }
+
   const onCreated = (created) => {
     refreshTasks()
     selectTask(created.id)
@@ -145,7 +154,7 @@ export default function App() {
         docs={docs}
         selectedId={selectedId}
         onSelect={selectTask}
-        onNew={() => setModalOpen(true)}
+        onNew={startNew}
         collapsed={collapsed}
         onToggle={toggleSidebar}
         user={user}
@@ -192,7 +201,7 @@ export default function App() {
                   </Button>
                 )}
                 <Tooltip title="新建分析">
-                  <Button size="small" icon={<MessageSquarePlus size={14} />} onClick={() => setModalOpen(true)} />
+                  <Button size="small" icon={<MessageSquarePlus size={14} />} onClick={startNew} />
                 </Tooltip>
               </div>
             </div>
@@ -207,31 +216,10 @@ export default function App() {
             </div>
           </>
         ) : (
-          <div className="hero">
-            <div className="hero-inner">
-              <div className="hero-icon">
-                <MessageSquarePlus size={20} />
-              </div>
-              <h2>从一个问题开始</h2>
-              <p>
-                上传新闻 PDF，提问「这起事件的起因、经过和处置结果是什么」，
-                系统会抽取事件、排出时间线，并生成可编辑的报告。
-              </p>
-              <Button type="primary" icon={<MessageSquarePlus size={15} />} onClick={() => setModalOpen(true)}>
-                新建分析
-              </Button>
-            </div>
-          </div>
+          <Composer docs={docs} onCreated={onCreated} onDocsChanged={refreshDocs} />
         )}
       </main>
 
-      <NewAnalysisModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        docs={docs}
-        onCreated={onCreated}
-        onDocsChanged={refreshDocs}
-      />
       <AdminDrawer open={adminOpen} onClose={() => setAdminOpen(false)} />
       <SwitchAccountModal open={switchOpen} onClose={() => setSwitchOpen(false)} currentUser={user} />
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />

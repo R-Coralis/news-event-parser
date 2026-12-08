@@ -79,7 +79,7 @@ export default function TimelinePanel({ task, events, summary }) {
                 onClick={() => setSummaryOpen((prev) => !prev)}
                 title={summaryOpen ? '点击收起' : '点击展开全文'}
               >
-                {summary}
+                <span className="tl-summary-text">{summary}</span>
               </div>
               <div className="tl-more" onClick={() => setSummaryOpen((prev) => !prev)}>
                 {summaryOpen ? '收起摘要' : '展开摘要'}
