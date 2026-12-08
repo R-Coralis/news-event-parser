@@ -1,24 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Button, Popover, Select, Switch, message } from 'antd'
-import { ArrowUp, FileText, Paperclip, Plus } from 'lucide-react'
+import { Button, Popover, Switch, message } from 'antd'
+import { ArrowUp, FileText, Plus, X } from 'lucide-react'
 import api from '../api'
 
 /**
- * 新建分析的输入区，摆在主区正中（agent 式）：
- * 一个大输入框 + 底部工具条（上传、文档、预测开关、发送），下面是几个快捷提示。
- * 上传完的文档直接进资料库，选中即用。
+ * 新建分析的输入区（agent 式）：
+ *   标题 + 一个带附件卡片的大输入框 + 工具条 + 快捷提示。
+ * 「+」直接展开资料库里的文档勾选，不再套一层下拉；
+ * 选中后显示为输入框内的卡片，跟 DeepSeek/WorkBuddy 的附件一样。
+ * 上传入口统一放在左侧资料库的「上传」，这里只做跳转。
  */
-export default function Composer({ docs, onCreated, onDocsChanged, compact }) {
+export default function Composer({ docs, onCreated, onUpload }) {
   const [query, setQuery] = useState('')
   const [docIds, setDocIds] = useState([])
   const [forecast, setForecast] = useState(true)
-  const [uploading, setUploading] = useState(false)
+  const [picking, setPicking] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const inputRef = useRef(null)
-  const fileRef = useRef(null)
 
   const parsedDocs = docs.filter((d) => d.status === 'parsed')
-  const busyDocs = docs.filter((d) => d.status === 'uploaded' || d.status === 'parsing')
+  const selected = docs.filter((doc) => docIds.includes(doc.id))
 
   // 首次有可用文档时全选，少点一步
   useEffect(() => {
@@ -31,24 +32,8 @@ export default function Composer({ docs, onCreated, onDocsChanged, compact }) {
     inputRef.current?.focus()
   }, [])
 
-  const upload = async (event) => {
-    const files = Array.from(event.target.files || [])
-    if (!files.length) return
-    const form = new FormData()
-    files.forEach((file) => form.append('files', file))
-    setUploading(true)
-    try {
-      const { data } = await api.post('/documents', form)
-      const count = data.documents?.length || 0
-      message.success(`已上传 ${count} 个文件，正在后台解析`)
-      if (data.errors?.length) message.warning(data.errors.join('；'))
-      await onDocsChanged?.()
-    } catch (error) {
-      message.error(error.response?.data?.detail || '上传失败')
-    } finally {
-      setUploading(false)
-      if (fileRef.current) fileRef.current.value = ''
-    }
+  const toggleDoc = (id) => {
+    setDocIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]))
   }
 
   const submit = async () => {
@@ -77,37 +62,50 @@ export default function Composer({ docs, onCreated, onDocsChanged, compact }) {
   }
 
   const picker = (
-    <div style={{ width: 340 }}>
-      <Select
-        mode="multiple"
-        style={{ width: '100%' }}
-        placeholder="选择已解析的文档"
-        value={docIds}
-        onChange={setDocIds}
-        optionFilterProp="label"
-        maxTagCount="responsive"
-        options={parsedDocs.map((doc) => ({ value: doc.id, label: doc.original_filename }))}
-      />
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginTop: 10,
-        }}
-      >
-        <span style={{ fontSize: 11.5, color: 'var(--ink-4)' }}>
-          {busyDocs.length > 0 ? `${busyDocs.length} 篇正在解析` : `${parsedDocs.length} 篇可用`}
-        </span>
-        <Button
-          size="small"
-          icon={<Paperclip size={13} />}
-          loading={uploading}
-          onClick={() => fileRef.current?.click()}
-        >
-          上传 PDF
-        </Button>
-      </div>
+    <div className="doc-picker">
+      {parsedDocs.length === 0 ? (
+        <div className="doc-picker-empty">
+          还没有已解析的文档
+          <button type="button" onClick={onUpload}>
+            去上传
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="doc-picker-list">
+            {parsedDocs.map((doc) => {
+              const on = docIds.includes(doc.id)
+              return (
+                <div
+                  className={`doc-pick${on ? ' on' : ''}`}
+                  key={doc.id}
+                  onClick={() => toggleDoc(doc.id)}
+                  role="checkbox"
+                  aria-checked={on}
+                  tabIndex={0}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      toggleDoc(doc.id)
+                    }
+                  }}
+                >
+                  <span className="doc-pick-check">{on ? '✓' : ''}</span>
+                  <span className="doc-pick-name" title={doc.original_filename}>
+                    {doc.original_filename}
+                  </span>
+                  <span className="doc-pick-meta">{doc.page_count} 页</span>
+                </div>
+              )
+            })}
+          </div>
+          <div className="doc-picker-foot">
+            <button type="button" onClick={onUpload}>
+              上传新文档（左侧资料库）
+            </button>
+          </div>
+        </>
+      )}
     </div>
   )
 
@@ -119,11 +117,34 @@ export default function Composer({ docs, onCreated, onDocsChanged, compact }) {
   ]
 
   return (
-    <div className={`composer-wrap${compact ? ' compact' : ''}`}>
+    <div className="composer-wrap">
       <h1 className="composer-title">想分析哪起事件？</h1>
       <p className="composer-sub">上传新闻 PDF，描述你想知道什么，系统抽取事件并排成时间线。</p>
 
       <div className="composer">
+        {selected.length > 0 && (
+          <div className="attach-row">
+            {selected.map((doc) => (
+              <div className="attach-card" key={doc.id}>
+                <span className="attach-icon">
+                  <FileText size={15} />
+                </span>
+                <span className="attach-main">
+                  <span className="attach-name" title={doc.original_filename}>
+                    {doc.original_filename}
+                  </span>
+                  <span className="attach-meta">
+                    PDF · {doc.page_count} 页 · {Math.max(1, Math.round(doc.char_count / 1000))}k 字
+                  </span>
+                </span>
+                <button type="button" className="attach-x" title="移除" onClick={() => toggleDoc(doc.id)}>
+                  <X size={12} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
         <textarea
           ref={inputRef}
           rows={3}
@@ -139,22 +160,16 @@ export default function Composer({ docs, onCreated, onDocsChanged, compact }) {
         />
 
         <div className="composer-toolbar">
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".pdf"
-            multiple
-            hidden
-            onChange={upload}
-          />
-
           <Popover
             content={picker}
             trigger="click"
-            placement="topLeft"
-            title={null}
+            placement="bottomLeft"
+            open={picking}
+            onOpenChange={setPicking}
+            arrow={false}
+            styles={{ body: { padding: 0 } }}
           >
-            <Button size="small" type="text" icon={<Plus size={15} />}>
+            <Button size="small" type="text" icon={<Plus size={16} />} className="composer-plus">
               文档
               <span className="composer-count">{docIds.length}</span>
             </Button>
@@ -192,12 +207,6 @@ export default function Composer({ docs, onCreated, onDocsChanged, compact }) {
           </button>
         ))}
       </div>
-
-      {parsedDocs.length === 0 && (
-        <div className="composer-empty">
-          <FileText size={14} /> 还没有可用文档，点左下角「文档 → 上传 PDF」先传一份
-        </div>
-      )}
     </div>
   )
 }

@@ -587,6 +587,172 @@ body {
   gap: 6px;
 }
 
+/* 输入框内的附件卡片 */
+.attach-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.attach-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: calc(7px * var(--ui-scale)) calc(10px * var(--ui-scale));
+  border: 1px solid var(--line);
+  border-radius: calc(10px * var(--ui-scale));
+  background: var(--card-2);
+  max-width: 330px;
+}
+
+.attach-icon {
+  width: calc(28px * var(--ui-scale));
+  height: calc(28px * var(--ui-scale));
+  border-radius: calc(7px * var(--ui-scale));
+  background: #fdecea;
+  color: #d2453a;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.attach-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.attach-name {
+  font-size: var(--fs-2);
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 230px;
+}
+
+.attach-meta {
+  font-size: 10.5px;
+  color: var(--ink-4);
+}
+
+.attach-x {
+  border: none;
+  background: transparent;
+  color: var(--ink-4);
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+}
+
+.attach-x:hover {
+  background: var(--hover);
+  color: var(--bad);
+}
+
+/* 文档选择面板：直接列出资料库里的文档 */
+.doc-picker {
+  min-width: 330px;
+  max-width: 430px;
+}
+
+.doc-picker-list {
+  max-height: 264px;
+  overflow: auto;
+  padding: 6px;
+}
+
+.doc-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.doc-pick:hover {
+  background: var(--hover);
+}
+
+.doc-pick-check {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--card);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.doc-pick.on .doc-pick-check {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.doc-pick-name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-2);
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.doc-pick-meta {
+  font-size: 10.5px;
+  color: var(--ink-4);
+  flex: none;
+}
+
+.doc-picker-foot {
+  border-top: 1px solid var(--line);
+  padding: 8px 12px;
+}
+
+.doc-picker-foot button,
+.doc-picker-empty button {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.doc-picker-empty {
+  padding: 20px;
+  text-align: center;
+  font-size: var(--fs-2);
+  color: var(--ink-3);
+}
+
+.doc-picker-empty button {
+  margin-left: 6px;
+}
+
+.upload-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  background: rgba(17, 20, 21, 0.86);
+  color: #fff;
+  font-size: 12px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  z-index: 1200;
+}
+
 html[data-theme='glass'] .composer {
   background: rgba(255, 255, 255, 0.7);
   backdrop-filter: blur(20px);

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, Tooltip, message } from 'antd'
 import { MessageSquarePlus, RotateCcw, X } from 'lucide-react'
 import api from './api'
@@ -35,6 +35,8 @@ export default function App() {
   const [switchOpen, setSwitchOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sb') === '1')
+  const [uploading, setUploading] = useState(false)
+  const uploadRef = useRef(null)
 
   const token = localStorage.getItem('token')
 
@@ -116,6 +118,26 @@ export default function App() {
     window.history.replaceState({}, '', url)
   }
 
+  // 上传入口只有一处：侧栏资料库的「上传」，这里统一处理
+  const handleFiles = async (event) => {
+    const files = Array.from(event.target.files || [])
+    if (!files.length) return
+    const form = new FormData()
+    files.forEach((file) => form.append('files', file))
+    setUploading(true)
+    try {
+      const { data } = await api.post('/documents', form)
+      message.success(`已上传 ${data.documents?.length || 0} 个文件，正在后台解析`)
+      if (data.errors?.length) message.warning(data.errors.join('；'))
+      await refreshDocs()
+    } catch (error) {
+      message.error(error.response?.data?.detail || '上传失败')
+    } finally {
+      setUploading(false)
+      if (uploadRef.current) uploadRef.current.value = ''
+    }
+  }
+
   const startNew = () => {
     setSelectedId(null)
     setTask(null)
@@ -161,6 +183,7 @@ export default function App() {
         onOpenAdmin={() => setAdminOpen(true)}
         onSwitchAccount={() => setSwitchOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
+        onUpload={() => uploadRef.current?.click()}
         onChanged={() => {
           refreshDocs()
           refreshTasks()
@@ -216,9 +239,19 @@ export default function App() {
             </div>
           </>
         ) : (
-          <Composer docs={docs} onCreated={onCreated} onDocsChanged={refreshDocs} />
+          <Composer docs={docs} onCreated={onCreated} onUpload={() => uploadRef.current?.click()} />
         )}
       </main>
+
+      <input
+        ref={uploadRef}
+        type="file"
+        accept=".pdf"
+        multiple
+        hidden
+        onChange={handleFiles}
+      />
+      {uploading && <div className="upload-toast">正在上传…</div>}
 
       <AdminDrawer open={adminOpen} onClose={() => setAdminOpen(false)} />
       <SwitchAccountModal open={switchOpen} onClose={() => setSwitchOpen(false)} currentUser={user} />

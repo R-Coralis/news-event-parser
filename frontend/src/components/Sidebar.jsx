@@ -43,6 +43,7 @@ export default function Sidebar({
   onOpenAdmin,
   onSwitchAccount,
   onOpenSettings,
+  onUpload,
   onChanged,
 }) {
   const groups = groupTasks(tasks)
@@ -159,7 +160,7 @@ export default function Sidebar({
 
         <div className="sb-group">
           资料库
-          <button type="button" onClick={onNew}>
+          <button type="button" onClick={onUpload}>
             <Upload size={11} />
             上传
           </button>
