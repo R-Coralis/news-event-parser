@@ -49,9 +49,9 @@ export default function Sidebar({
   const groups = groupTasks(tasks)
   const parsing = docs.filter((d) => d.status === 'uploaded' || d.status === 'parsing').length
 
-  // 解析进度：后端没有真实百分比，用"已用时间 / 预计时间"估算
-  // 预计时间 = 页数 × 每页秒数 + 首次加载模型的固定开销（实测 4060 上约 4.5 秒/页）
+  // 解析进度：按「档位 + OCR 模式」的历史平均速度估算，不同配置差十倍也能对上
   const parseStart = useRef({})
+  const [stats, setStats] = useState(null)
   const [, tick] = useState(0)
 
   useEffect(() => {
@@ -59,16 +59,49 @@ export default function Sidebar({
     return () => clearInterval(timer)
   }, [])
 
+  // 文档状态一变就重新取一次统计（刚解析完的那篇会进入样本）
+  const statusKey = docs.map((doc) => `${doc.id}:${doc.status}`).join(',')
+  useEffect(() => {
+    api
+      .get('/documents/parse-stats')
+      .then(({ data }) => setStats(data))
+      .catch(() => {})
+  }, [statusKey])
+
   docs.forEach((doc) => {
     const busyNow = doc.status === 'uploaded' || doc.status === 'parsing'
     if (busyNow && !parseStart.current[doc.id]) parseStart.current[doc.id] = Date.now()
     if (!busyNow && parseStart.current[doc.id]) delete parseStart.current[doc.id]
   })
 
+  // 各档位的兜底速度（秒/页）：还没有历史样本时用它们，有样本就换成实测中位数
+  const DEFAULT_RATE = {
+    'standard|ocr': 4.0,
+    'standard|txt': 2.4,
+    'flash|ocr': 3.0,
+    'flash|txt': 1.4,
+  }
+
+  const secondsPerPage = (doc) => {
+    const tier = stats?.options?.tier || 'flash'
+    const mode = doc.ocr_mode || 'txt'
+    const groups = stats?.groups || {}
+    return (
+      groups[`${tier}|${mode}`] ??
+      groups[`${tier}|ocr`] ??
+      groups[`${tier}|txt`] ??
+      DEFAULT_RATE[`${tier}|${mode}`] ??
+      stats?.overall ??
+      3.5
+    )
+  }
+
   const progressOf = (doc) => {
     const startedAt = parseStart.current[doc.id] || Date.now()
     const elapsed = Math.max(0, (Date.now() - startedAt) / 1000)
-    const estimate = Math.max(12, (doc.page_count || 8) * 4.5 + 8)
+    // 冷启动（15 分钟内没解析过）第一句要等模型加载，多算 35 秒
+    const overhead = stats?.cold === false ? 5 : 40
+    const estimate = Math.max(3, (doc.page_count || 8) * secondsPerPage(doc) + overhead)
     return { elapsed, estimate, percent: Math.min(95, Math.round((elapsed / estimate) * 100)) }
   }
 

@@ -6,11 +6,13 @@ run_task()        一次查询从"排队"走到"报告生成完毕"
 from __future__ import annotations
 
 import json
+import time
 import traceback
 from pathlib import Path
 
 from .. import config, db
 from . import extraction, parser, postprocess, report, retrieval, timeline
+from . import settings as runtime_settings
 
 TERMINAL = {"done", "failed", "cancelled"}
 
@@ -31,14 +33,18 @@ def parse_document(doc_id: int) -> None:
 
     db.execute("UPDATE documents SET status='parsing', parse_error=NULL WHERE id=?", (doc_id,))
     work_dir = config.PARSED_DIR / str(doc_id)
+    started = time.monotonic()
     try:
         result = parser.parse_pdf(Path(doc["stored_path"]), work_dir)
+        elapsed = time.monotonic() - started
+        options = runtime_settings.parser_options()
         stats = postprocess.store_parsed(doc_id, result, work_dir)
         md_path = work_dir / "normalized.txt"
         db.execute(
             """UPDATE documents
                   SET parse_engine=?, work_dir=?, md_path=?, parse_error=NULL,
-                      char_count=?, page_count=?
+                      char_count=?, page_count=?, parsed_at=datetime('now','localtime'),
+                      parse_seconds=?, parse_tier=?, ocr_mode=?
                 WHERE id=?""",
             (
                 result.engine,
@@ -46,6 +52,9 @@ def parse_document(doc_id: int) -> None:
                 str(md_path),
                 stats["chars"],
                 stats["pages"],
+                round(elapsed, 2),
+                options["tier"],
+                parser.decide_ocr_mode(Path(doc["stored_path"])),
                 doc_id,
             ),
         )

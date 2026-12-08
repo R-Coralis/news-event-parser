@@ -13,7 +13,8 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 
 from .. import config, db, deps
-from ..services import pipeline
+from ..services import parser, pipeline
+from ..services import settings as runtime_settings
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
@@ -56,12 +57,14 @@ async def upload(files: list[UploadFile] = File(...), user: dict = Depends(deps.
 
         # 上传时先读一次页数：解析前就能给前端一个"总页数"，用来估进度
         page_count = _count_pages(stored_path)
+        ocr_mode = parser.decide_ocr_mode(stored_path)
 
         with db.transaction() as conn:
             cur = conn.execute(
-                """INSERT INTO documents (user_id, original_filename, stored_path, file_hash, file_size, page_count)
-                   VALUES (?,?,?,?,?,?)""",
-                (user["id"], name, str(stored_path), digest, len(content), page_count),
+                """INSERT INTO documents (user_id, original_filename, stored_path, file_hash,
+                                          file_size, page_count, ocr_mode)
+                   VALUES (?,?,?,?,?,?,?)""",
+                (user["id"], name, str(stored_path), digest, len(content), page_count, ocr_mode),
             )
             doc_id = cur.lastrowid
         pipeline.queue_parse(doc_id)
@@ -81,6 +84,58 @@ def list_documents(user: dict = Depends(deps.current_user)):
         (user["id"],),
     )
     return {"items": [_doc_public(r) for r in rows]}
+
+
+@router.get("/parse-stats")
+def parse_stats(user: dict = Depends(deps.current_user)):
+    """按「档位 + OCR 模式」统计历史解析速度（秒/页），前端用它算进度条。
+
+    standard/ocr 和 flash/txt 能差十倍，写死一个常数必然对不上。
+    用中位数而不是平均数：worker 刚启动时第一次解析要加载模型（几十秒），
+    这种冷启动样本会把平均值拉得没法看。
+    """
+    from datetime import datetime
+
+    from statistics import median
+
+    rows = db.query_all(
+        """SELECT COALESCE(parse_tier, 'unknown') AS tier,
+                  COALESCE(ocr_mode, 'unknown')   AS mode,
+                  parse_seconds, page_count, parsed_at
+             FROM documents
+            WHERE parse_seconds IS NOT NULL AND parse_seconds > 0 AND page_count > 0
+              -- 只统计 MinerU：PyMuPDF 是兜底方案，快得离谱，混进来会把估算拉偏
+              AND parse_engine LIKE '%mineru%'"""
+    )
+
+    buckets: dict[str, list[float]] = {}
+    all_rates: list[float] = []
+    latest = None
+    for row in rows:
+        rate = row["parse_seconds"] / row["page_count"]
+        buckets.setdefault(f"{row['tier']}|{row['mode']}", []).append(rate)
+        all_rates.append(rate)
+        stamp = row.get("parsed_at")
+        if stamp and (latest is None or stamp > latest):
+            latest = stamp
+
+    groups = {key: round(median(values), 2) for key, values in buckets.items()}
+
+    # 冷启动判断：15 分钟内没解析过，说明模型没在显存里，第一篇要多等一截
+    cold = True
+    if latest:
+        try:
+            cold = (datetime.now() - datetime.strptime(latest, "%Y-%m-%d %H:%M:%S")).total_seconds() > 900
+        except ValueError:
+            cold = True
+
+    return {
+        "options": runtime_settings.parser_options(),
+        "groups": groups,
+        "overall": round(median(all_rates), 2) if all_rates else None,
+        "cold": cold,
+        "samples": len(rows),
+    }
 
 
 @router.get("/{doc_id}")
@@ -194,4 +249,7 @@ def _doc_public(row: dict) -> dict:
         "parse_error": row.get("parse_error"),
         "chunk_count": row.get("chunk_count"),
         "created_at": row.get("created_at"),
+        "ocr_mode": row.get("ocr_mode"),
+        "parse_tier": row.get("parse_tier"),
+        "parse_seconds": row.get("parse_seconds"),
     }

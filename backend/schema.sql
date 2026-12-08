@@ -41,7 +41,11 @@ CREATE TABLE IF NOT EXISTS documents (
     structured_path      TEXT,                           -- structured_content.json 或 content_list.json
     normalized_text_path TEXT,                           -- 归一化全文 normalized.txt
     created_at           TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
-    parsed_at            TEXT
+    parsed_at            TEXT,
+    -- 下面三列用于"解析耗时按档位分档统计"，前端据此估进度
+    ocr_mode             TEXT,                           -- 这篇实际用的 txt / ocr
+    parse_tier           TEXT,                           -- flash / standard
+    parse_seconds        REAL                            -- 解析实际耗时（秒）
 );
 
 CREATE INDEX IF NOT EXISTS idx_documents_user_status ON documents (user_id, status);

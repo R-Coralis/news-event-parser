@@ -73,6 +73,16 @@ def init_db() -> None:
     conn = get_conn()
     try:
         conn.executescript(sql)
+        # 老库补列：SQLite 没有 ADD COLUMN IF NOT EXISTS，只能试一次、失败就跳过
+        for statement in (
+            "ALTER TABLE documents ADD COLUMN ocr_mode TEXT",
+            "ALTER TABLE documents ADD COLUMN parse_tier TEXT",
+            "ALTER TABLE documents ADD COLUMN parse_seconds REAL",
+        ):
+            try:
+                conn.execute(statement)
+            except Exception:
+                pass
         conn.commit()
     finally:
         conn.close()

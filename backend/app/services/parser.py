@@ -90,7 +90,7 @@ def _parse_remote(pdf_path: Path, work_dir: Path) -> ParseResult:
 
 
 # ---------------------------------------------------------------- 本机 MinerU
-def _ocr_mode_for(pdf_path: Path) -> str:
+def decide_ocr_mode(pdf_path: Path) -> str:
     """决定这一篇要不要跑 OCR。
 
     文本型 PDF（网页另存、Word 导出）本身带文本层，硬跑 OCR 是纯浪费：
@@ -123,7 +123,7 @@ def _ocr_mode_for(pdf_path: Path) -> str:
 def _mineru_commands(pdf_path: Path) -> list[tuple[str, list[str]]]:
     """按优先级返回候选命令。第一条带 --format zip，能拿到分页结构。"""
     options = runtime_settings.parser_options()
-    mode = _ocr_mode_for(pdf_path)
+    mode = decide_ocr_mode(pdf_path)
     print(f"[parser] {pdf_path.name} 采用 tier={options['tier']} ocr-mode={mode}", flush=True)
 
     cmds: list[tuple[str, list[str]]] = []
